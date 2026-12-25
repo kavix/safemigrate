@@ -1,0 +1,1645 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SafeMigrate API",
+    "description": "Sri Lanka Migrant Worker Recruitment Checker API",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agencies/{agency_id}": {
+      "get": {
+        "summary": "Get Agency",
+        "operationId": "get_agency_agencies__agency_id__get",
+        "parameters": [
+          {
+            "name": "agency_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Agency Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgencyRecord"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/check/agency": {
+      "post": {
+        "summary": "Check Agency Endpoint",
+        "operationId": "check_agency_endpoint_check_agency_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgencyCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgencyCheckResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/check/fee": {
+      "post": {
+        "summary": "Check Fee Endpoint",
+        "operationId": "check_fee_endpoint_check_fee_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeeCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeeCheckResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/check/full": {
+      "post": {
+        "summary": "Full Check Endpoint",
+        "operationId": "full_check_endpoint_check_full_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FullCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FullVerificationResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EmergencyHelpResponse"
+                    }
+                  ],
+                  "title": "Response Full Check Endpoint Check Full Post",
+                  "discriminator": {
+                    "propertyName": "mode",
+                    "mapping": {
+                      "verification": "#/components/schemas/FullVerificationResponse",
+                      "emergency_help": "#/components/schemas/EmergencyHelpResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feedback": {
+      "post": {
+        "summary": "Submit Feedback",
+        "operationId": "submit_feedback_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/stats": {
+      "get": {
+        "summary": "Admin Stats",
+        "operationId": "admin_stats_admin_stats_get",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Admin Stats Admin Stats Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/ingest": {
+      "post": {
+        "summary": "Admin Ingest",
+        "operationId": "admin_ingest_admin_ingest_post",
+        "parameters": [
+          {
+            "name": "letters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "A",
+              "title": "Letters"
+            }
+          },
+          {
+            "name": "include_vacancies",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Include Vacancies"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Admin Ingest Admin Ingest Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agent/chat": {
+      "post": {
+        "summary": "Agent Chat",
+        "description": "Run the multi-agent SafeMigrate coordinator (local or RemoteA2aAgent).",
+        "operationId": "agent_chat_agent_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentChatResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhook/whatsapp": {
+      "post": {
+        "summary": "Whatsapp Webhook",
+        "description": "WhatsApp Cloud API webhook adapter with optional HMAC signature verification.",
+        "operationId": "whatsapp_webhook_webhook_whatsapp_post",
+        "parameters": [
+          {
+            "name": "X-Hub-Signature-256",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Hub-Signature-256"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Whatsapp Webhook Webhook Whatsapp Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AgencyCheckRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "default": "api"
+          },
+          "language": {
+            "type": "string",
+            "title": "Language",
+            "default": "en"
+          }
+        },
+        "type": "object",
+        "title": "AgencyCheckRequest"
+      },
+      "AgencyCheckResponse": {
+        "properties": {
+          "check_id": {
+            "type": "integer",
+            "title": "Check Id"
+          },
+          "agency": {
+            "$ref": "#/components/schemas/AgencyLookupResult"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/RiskVerdict"
+          }
+        },
+        "type": "object",
+        "required": [
+          "check_id",
+          "agency",
+          "verdict"
+        ],
+        "title": "AgencyCheckResponse"
+      },
+      "AgencyLookupResult": {
+        "properties": {
+          "match_status": {
+            "type": "string",
+            "enum": [
+              "exact",
+              "fuzzy",
+              "clone_suspected",
+              "not_found"
+            ],
+            "title": "Match Status"
+          },
+          "agency_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agency Id"
+          },
+          "official_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Official Name"
+          },
+          "license_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License No"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "expired",
+                  "suspended",
+                  "cancelled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "official_phones": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Official Phones"
+          },
+          "official_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Official Address"
+          },
+          "match_score": {
+            "type": "number",
+            "title": "Match Score",
+            "default": 0.0
+          },
+          "phone_mismatch": {
+            "type": "boolean",
+            "title": "Phone Mismatch",
+            "default": false
+          },
+          "owner_overlap_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Overlap Warning"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "last_updated": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Updated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "match_status"
+        ],
+        "title": "AgencyLookupResult",
+        "description": "Result of fuzzy and phone-based agency verification."
+      },
+      "AgencyRecord": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Aliases"
+          },
+          "license_no": {
+            "type": "string",
+            "title": "License No"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "expired",
+              "suspended",
+              "cancelled"
+            ],
+            "title": "Status"
+          },
+          "issued_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Issued On"
+          },
+          "expires_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Expires On"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          },
+          "phones": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Phones"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "owners": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Owners"
+          },
+          "countries_recruiting": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Countries Recruiting"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          },
+          "last_updated": {
+            "type": "string",
+            "format": "date",
+            "title": "Last Updated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "license_no",
+          "status",
+          "issued_on",
+          "expires_on",
+          "address",
+          "source_url",
+          "last_updated"
+        ],
+        "title": "AgencyRecord",
+        "description": "Official SLBFE recruitment agency record."
+      },
+      "AgentChatRequest": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "User Id",
+            "default": "web-user"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "AgentChatRequest"
+      },
+      "AgentChatResponse": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "reply": {
+            "type": "string",
+            "title": "Reply"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "reply"
+        ],
+        "title": "AgentChatResponse"
+      },
+      "ContractExtractionResult": {
+        "properties": {
+          "employer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employer Name"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "job_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Title"
+          },
+          "monthly_salary": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Salary"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "working_hours_per_day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Working Hours Per Day"
+          },
+          "contract_duration_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Duration Months"
+          },
+          "housing_provided": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Housing Provided"
+          },
+          "return_ticket_provided": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Ticket Provided"
+          },
+          "salary_deductions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salary Deductions"
+          },
+          "passport_retention_clause": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passport Retention Clause"
+          },
+          "unreadable_pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Unreadable Pages"
+          },
+          "confidence": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "high",
+                "low",
+                "missing"
+              ]
+            },
+            "type": "object",
+            "title": "Confidence"
+          }
+        },
+        "type": "object",
+        "title": "ContractExtractionResult",
+        "description": "Structured fields extracted from one or more contract photos."
+      },
+      "EmergencyCheckResult": {
+        "properties": {
+          "is_emergency": {
+            "type": "boolean",
+            "title": "Is Emergency"
+          },
+          "situation_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Situation Type"
+          },
+          "matched_signals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Matched Signals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "is_emergency"
+        ],
+        "title": "EmergencyCheckResult",
+        "description": "Result of the fast safety pre-router."
+      },
+      "EmergencyHelpResponse": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "const": "emergency_help",
+            "title": "Mode"
+          },
+          "emergency": {
+            "$ref": "#/components/schemas/EmergencyCheckResult"
+          },
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/OfficialContact"
+            },
+            "type": "array",
+            "title": "Contacts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "emergency",
+          "contacts"
+        ],
+        "title": "EmergencyHelpResponse"
+      },
+      "FeeCheckRequest": {
+        "properties": {
+          "country": {
+            "type": "string",
+            "title": "Country"
+          },
+          "job_category": {
+            "type": "string",
+            "title": "Job Category"
+          },
+          "amount_lkr": {
+            "type": "number",
+            "title": "Amount Lkr"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "default": "api"
+          },
+          "language": {
+            "type": "string",
+            "title": "Language",
+            "default": "en"
+          }
+        },
+        "type": "object",
+        "required": [
+          "country",
+          "job_category",
+          "amount_lkr"
+        ],
+        "title": "FeeCheckRequest"
+      },
+      "FeeCheckResponse": {
+        "properties": {
+          "check_id": {
+            "type": "integer",
+            "title": "Check Id"
+          },
+          "fee": {
+            "$ref": "#/components/schemas/FeeCheckResult"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/RiskVerdict"
+          }
+        },
+        "type": "object",
+        "required": [
+          "check_id",
+          "fee",
+          "verdict"
+        ],
+        "title": "FeeCheckResponse"
+      },
+      "FeeCheckResult": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "within_limit",
+              "above_limit",
+              "could_not_verify"
+            ],
+            "title": "Status"
+          },
+          "max_fee_lkr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Fee Lkr"
+          },
+          "demanded_lkr": {
+            "type": "number",
+            "title": "Demanded Lkr"
+          },
+          "difference_lkr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference Lkr"
+          },
+          "effective_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date"
+          },
+          "outdated_warning": {
+            "type": "boolean",
+            "title": "Outdated Warning",
+            "default": false
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "demanded_lkr"
+        ],
+        "title": "FeeCheckResult",
+        "description": "Result of comparing a demanded fee against the published SLBFE limit."
+      },
+      "FeedbackRequest": {
+        "properties": {
+          "check_id": {
+            "type": "integer",
+            "title": "Check Id"
+          },
+          "helpful": {
+            "type": "boolean",
+            "title": "Helpful"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "check_id",
+          "helpful"
+        ],
+        "title": "FeedbackRequest"
+      },
+      "FeedbackResponse": {
+        "properties": {
+          "feedback_id": {
+            "type": "integer",
+            "title": "Feedback Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "feedback_id",
+          "status"
+        ],
+        "title": "FeedbackResponse"
+      },
+      "Finding": {
+        "properties": {
+          "checker": {
+            "type": "string",
+            "title": "Checker"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warning",
+              "high",
+              "critical"
+            ],
+            "title": "Severity"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points",
+            "default": 0
+          },
+          "evidence_text": {
+            "type": "string",
+            "title": "Evidence Text"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          },
+          "source_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "checker",
+          "label",
+          "severity",
+          "evidence_text",
+          "source_url"
+        ],
+        "title": "Finding",
+        "description": "Single evidence-backed finding produced by a deterministic checker."
+      },
+      "FullCheckRequest": {
+        "properties": {
+          "message_text": {
+            "type": "string",
+            "title": "Message Text",
+            "default": ""
+          },
+          "agency_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agency Name"
+          },
+          "agency_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agency Phone"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "job_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Title"
+          },
+          "employer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employer"
+          },
+          "fee_lkr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fee Lkr"
+          },
+          "contract": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContractExtractionResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "default": "web"
+          },
+          "language": {
+            "type": "string",
+            "title": "Language",
+            "default": "en"
+          }
+        },
+        "type": "object",
+        "title": "FullCheckRequest"
+      },
+      "FullVerificationResponse": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "const": "verification",
+            "title": "Mode"
+          },
+          "check_id": {
+            "type": "integer",
+            "title": "Check Id"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/RiskVerdict"
+          },
+          "handoff": {
+            "$ref": "#/components/schemas/HandoffSummary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "check_id",
+          "verdict",
+          "handoff"
+        ],
+        "title": "FullVerificationResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HandoffSummary": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "No red flags found",
+              "Check these points",
+              "High risk, do not pay or sign",
+              "Could not verify"
+            ],
+            "title": "Verdict"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "agency_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agency Name"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "key_red_flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Key Red Flags"
+          },
+          "recommended_contacts": {
+            "items": {
+              "$ref": "#/components/schemas/OfficialContact"
+            },
+            "type": "array",
+            "title": "Recommended Contacts"
+          },
+          "summary_text": {
+            "type": "string",
+            "title": "Summary Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict",
+          "score",
+          "summary_text"
+        ],
+        "title": "HandoffSummary",
+        "description": "Privacy-safe summary for SLBFE 1989 or NGO escalation."
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "service"
+        ],
+        "title": "HealthResponse"
+      },
+      "OfficialContact": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "situations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Situations"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "language_support": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "si",
+                "ta",
+                "en"
+              ]
+            },
+            "type": "array",
+            "title": "Language Support"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "body",
+          "purpose",
+          "phone"
+        ],
+        "title": "OfficialContact",
+        "description": "Verified official body or embassy contact for escalation."
+      },
+      "RiskVerdict": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "No red flags found",
+              "Check these points",
+              "High risk, do not pay or sign",
+              "Could not verify"
+            ],
+            "title": "Verdict"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "critical_override": {
+            "type": "boolean",
+            "title": "Critical Override",
+            "default": false
+          },
+          "missing_key_data": {
+            "type": "boolean",
+            "title": "Missing Key Data",
+            "default": false
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "type": "array",
+            "title": "Findings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict",
+          "score"
+        ],
+        "title": "RiskVerdict",
+        "description": "Final deterministic verdict computed from all findings."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

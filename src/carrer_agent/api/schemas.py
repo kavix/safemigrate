@@ -1,10 +1,19 @@
-"""HTTP request schemas for the SafeMigrate FastAPI gateway."""
+"""HTTP request and response schemas for the SafeMigrate FastAPI gateway."""
 
-from typing import Optional
+from typing import Annotated, Literal, Optional, Union
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from carrer_agent.models.schemas import ContractExtractionResult
+from carrer_agent.models.schemas import (
+    AgencyLookupResult,
+    AgencyRecord,
+    ContractExtractionResult,
+    EmergencyCheckResult,
+    FeeCheckResult,
+    HandoffSummary,
+    OfficialContact,
+    RiskVerdict,
+)
 
 
 class AgencyCheckRequest(BaseModel):
@@ -46,3 +55,53 @@ class AgentChatRequest(BaseModel):
     message: str
     session_id: Optional[str] = None
     user_id: str = "web-user"
+
+
+class HealthResponse(BaseModel):
+    status: str
+    service: str
+
+
+class AgencyCheckResponse(BaseModel):
+    check_id: int
+    agency: AgencyLookupResult
+    verdict: RiskVerdict
+
+
+class FeeCheckResponse(BaseModel):
+    check_id: int
+    fee: FeeCheckResult
+    verdict: RiskVerdict
+
+
+class FullVerificationResponse(BaseModel):
+    mode: Literal["verification"]
+    check_id: int
+    verdict: RiskVerdict
+    handoff: HandoffSummary
+
+
+class EmergencyHelpResponse(BaseModel):
+    mode: Literal["emergency_help"]
+    emergency: EmergencyCheckResult
+    contacts: list[OfficialContact]
+
+
+FullCheckResponse = Annotated[
+    Union[FullVerificationResponse, EmergencyHelpResponse],
+    Field(discriminator="mode"),
+]
+
+
+class FeedbackResponse(BaseModel):
+    feedback_id: int
+    status: str
+
+
+class AgentChatResponse(BaseModel):
+    session_id: str
+    reply: str
+
+
+# Re-export domain records used by OpenAPI consumers.
+AgencyDetailResponse = AgencyRecord
