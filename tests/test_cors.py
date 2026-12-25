@@ -55,7 +55,7 @@ def test_dev_default_allows_local_ui_origins(
     """Unset in development allows the local safemigrate-ui origins."""
     client = _client(tmp_path, monkeypatch)
 
-    for origin in DEFAULT_DEV_CORS_ORIGINS:
+    for origin in (*DEFAULT_DEV_CORS_ORIGINS, *DEFAULT_PUBLIC_UI_CORS_ORIGINS):
         response = _preflight(client, origin)
         assert response.status_code == 200
         assert response.headers["access-control-allow-origin"] == origin
