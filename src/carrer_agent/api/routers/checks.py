@@ -1,14 +1,19 @@
 """Verification check and feedback endpoints."""
 
-from typing import Any
-
 from fastapi import APIRouter, HTTPException
 
 from carrer_agent.api.schemas import (
     AgencyCheckRequest,
+    AgencyCheckResponse,
+    AgencyDetailResponse,
+    EmergencyHelpResponse,
     FeedbackRequest,
+    FeedbackResponse,
     FeeCheckRequest,
+    FeeCheckResponse,
     FullCheckRequest,
+    FullCheckResponse,
+    FullVerificationResponse,
 )
 from carrer_agent.repositories import SafeMigrateRepository
 from carrer_agent.services.verification_service import (
@@ -22,28 +27,31 @@ def create_checks_router(repo: SafeMigrateRepository) -> APIRouter:
     """Create router for deterministic agency, fee, full checks, and feedback."""
     router = APIRouter()
 
-    @router.get("/agencies/{agency_id}")
-    def get_agency(agency_id: str) -> dict[str, Any]:
+    @router.get("/agencies/{agency_id}", response_model=AgencyDetailResponse)
+    def get_agency(agency_id: str) -> AgencyDetailResponse:
         agency = repo.get_agency_by_id(agency_id)
         if agency is None:
             raise HTTPException(status_code=404, detail="Agency not found")
-        return agency.model_dump(mode="json")
+        return agency
 
-    @router.post("/check/agency")
-    def check_agency_endpoint(req: AgencyCheckRequest) -> dict[str, Any]:
-        return run_agency_check(repo, req)
+    @router.post("/check/agency", response_model=AgencyCheckResponse)
+    def check_agency_endpoint(req: AgencyCheckRequest) -> AgencyCheckResponse:
+        return AgencyCheckResponse.model_validate(run_agency_check(repo, req))
 
-    @router.post("/check/fee")
-    def check_fee_endpoint(req: FeeCheckRequest) -> dict[str, Any]:
-        return run_fee_check(repo, req)
+    @router.post("/check/fee", response_model=FeeCheckResponse)
+    def check_fee_endpoint(req: FeeCheckRequest) -> FeeCheckResponse:
+        return FeeCheckResponse.model_validate(run_fee_check(repo, req))
 
-    @router.post("/check/full")
-    def full_check_endpoint(req: FullCheckRequest) -> dict[str, Any]:
-        return run_full_check(repo, req)
+    @router.post("/check/full", response_model=FullCheckResponse)
+    def full_check_endpoint(req: FullCheckRequest) -> FullCheckResponse:
+        payload = run_full_check(repo, req)
+        if payload.get("mode") == "emergency_help":
+            return EmergencyHelpResponse.model_validate(payload)
+        return FullVerificationResponse.model_validate(payload)
 
-    @router.post("/feedback")
-    def submit_feedback(req: FeedbackRequest) -> dict[str, Any]:
+    @router.post("/feedback", response_model=FeedbackResponse)
+    def submit_feedback(req: FeedbackRequest) -> FeedbackResponse:
         fb_id = repo.record_feedback(req.check_id, helpful=req.helpful, comment=req.comment)
-        return {"feedback_id": fb_id, "status": "recorded"}
+        return FeedbackResponse(feedback_id=fb_id, status="recorded")
 
     return router
