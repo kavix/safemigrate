@@ -6,7 +6,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from carrer_agent.api.app import DEFAULT_DEV_CORS_ORIGINS, create_app
+from carrer_agent.api.app import (
+    DEFAULT_DEV_CORS_ORIGINS,
+    DEFAULT_PUBLIC_UI_CORS_ORIGINS,
+    create_app,
+)
 from carrer_agent.repositories.sql_repository import SqlSafeMigrateRepository
 
 _UNSET: Any = object()
@@ -108,13 +112,18 @@ def test_env_allowlist_is_trimmed_and_normalized(
     assert _preflight(client, "https://other.example").status_code == 400
 
 
-def test_production_fails_closed_without_allowlist(
+def test_production_defaults_to_public_ui_origin(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Production with no configured origins allows none."""
+    """Production with no configured origins allows the GitHub Pages UI only."""
     client = _client(tmp_path, monkeypatch, env="production")
 
-    for origin in DEFAULT_DEV_CORS_ORIGINS:
+    for origin in DEFAULT_PUBLIC_UI_CORS_ORIGINS:
+        response = _preflight(client, origin)
+        assert response.status_code == 200
+        assert response.headers["access-control-allow-origin"] == origin
+
+    for origin in (*DEFAULT_DEV_CORS_ORIGINS, "https://evil.example"):
         response = _preflight(client, origin)
         assert response.status_code == 400
         assert "access-control-allow-origin" not in response.headers

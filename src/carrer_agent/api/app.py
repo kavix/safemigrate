@@ -25,6 +25,7 @@ __all__ = [
     "AgencyCheckRequest",
     "AgentChatRequest",
     "DEFAULT_DEV_CORS_ORIGINS",
+    "DEFAULT_PUBLIC_UI_CORS_ORIGINS",
     "FeedbackRequest",
     "FeeCheckRequest",
     "FullCheckRequest",
@@ -33,18 +34,22 @@ __all__ = [
 ]
 
 DEFAULT_DEV_CORS_ORIGINS = ("http://localhost:3000", "http://127.0.0.1:3000")
+DEFAULT_PUBLIC_UI_CORS_ORIGINS = ("https://kavix.github.io",)
 
 
 def _cors_origins() -> list[str]:
     """Resolve allowed browser origins from the environment.
 
-    Unset defaults to local development origins; production fails closed.
+    Unset defaults to local development origins. Production allows the public
+    GitHub Pages origin unless SAFEMIGRATE_CORS_ORIGINS is set.
     An explicitly set (even empty) value is treated as the complete allowlist.
     """
     raw = os.getenv("SAFEMIGRATE_CORS_ORIGINS")
     if raw is None:
         env = os.getenv("SAFEMIGRATE_ENV", "development").strip().lower()
-        return [] if env == "production" else list(DEFAULT_DEV_CORS_ORIGINS)
+        if env == "production":
+            return list(DEFAULT_PUBLIC_UI_CORS_ORIGINS)
+        return list(DEFAULT_DEV_CORS_ORIGINS)
 
     origins = [origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()]
     if "*" in origins:
