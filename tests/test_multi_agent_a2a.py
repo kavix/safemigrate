@@ -17,8 +17,8 @@ from carrer_agent.agents import (
 def test_specialist_agents_have_focused_tools() -> None:
     """Each specialist agent owns only its domain tools."""
     assert len(safety_triage_agent.tools) == 2
-    assert len(agency_vacancy_agent.tools) == 4
-    assert len(flight_ticket_agent.tools) == 2
+    assert len(agency_vacancy_agent.tools) == 5
+    assert len(flight_ticket_agent.tools) == 6
     assert len(contract_forensics_agent.tools) == 2
     assert len(risk_report_agent.tools) == 3
 

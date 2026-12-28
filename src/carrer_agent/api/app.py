@@ -9,7 +9,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from carrer_agent.api.routers.admin import create_admin_router
 from carrer_agent.api.routers.agent import create_agent_router
 from carrer_agent.api.routers.checks import create_checks_router
+from carrer_agent.api.routers.flights import create_flights_router
+from carrer_agent.api.routers.guidance import create_guidance_router
+from carrer_agent.api.routers.identity import create_identity_router
 from carrer_agent.api.routers.webhooks import create_webhooks_router
+from carrer_agent.tools.rag import try_enable_pgvector
 from carrer_agent.api.schemas import (
     AgencyCheckRequest,
     AgentChatRequest,
@@ -100,12 +104,16 @@ def create_app(
     )
 
     repo = repository or get_repository()
+    try_enable_pgvector()
 
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
         return HealthResponse(status="ok", service="safemigrate")
 
+    app.include_router(create_identity_router())
     app.include_router(create_checks_router(repo))
+    app.include_router(create_flights_router())
+    app.include_router(create_guidance_router())
     app.include_router(create_admin_router(repo))
     app.include_router(create_agent_router(rate_limiter=rate_limiter))
     app.include_router(create_webhooks_router(repo))

@@ -110,6 +110,17 @@ def test_protected_endpoints_reject_missing_and_invalid_tokens(
     assert chat.status_code == 401
     feedback = client.post("/feedback", json={"check_id": 1, "helpful": True})
     assert feedback.status_code == 401
+    search = client.post(
+        "/flights/search",
+        json={"destination_airport": "DXB", "departure_date": "2026-12-30", "passengers": 1},
+    )
+    assert search.status_code == 401
+    guidance = client.post("/guidance/search", json={"query": "agency license"})
+    assert guidance.status_code == 401
+    assert client.get("/identity/status").status_code == 200
+    monkeypatch.setattr("carrer_agent.identity.thunderid._probe_a2a", lambda _url: (True, True))
+    monkeypatch.setattr("carrer_agent.identity.thunderid._probe_api", lambda: (True, True))
+    assert client.get("/identity/agents").status_code == 200
 
 
 def test_protected_check_accepts_mocked_valid_token(
