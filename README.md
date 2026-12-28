@@ -208,7 +208,7 @@ Edit `.env` and add your keys (`GOOGLE_API_KEY`, optional `GROQ_API_KEY` / `MIST
   ```zsh
   uv run python scripts/bootstrap_thunderid.py
   ```
-  This registers SafeMigrate resource servers, roles, and agent clients, then writes issued credentials to `.env`. Keep `.thunderid/` and `.env` out of git. When `THUNDERID_ENABLED=true`, `/check/*`, `/feedback`, `/agent/chat`, and A2A task calls require a bearer token. `/health` stays public.
+  This registers SafeMigrate resource servers, roles, and agent clients, then writes issued credentials to `.env`. Keep `.thunderid/` and `.env` out of git. When `THUNDERID_ENABLED=true`, `/check/*`, `/feedback`, `/agent/chat`, `/flights/*`, `/guidance/search`, and A2A task calls require a bearer token. `/health`, `/identity/status`, and `/identity/agents` stay public. `/identity/agents` reports whether SafeMigrate agent credentials are configured and whether A2A cards stay public while task calls require a token. It never returns client IDs or secrets.
 
 ### 4. Run Tests
 ```zsh

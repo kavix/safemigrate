@@ -28,6 +28,10 @@ def test_openapi_includes_typed_check_responses(tmp_path: Path) -> None:
     assert paths["/check/flight"]["post"]["responses"]["200"]["content"]["application/json"]["schema"]
     assert paths["/feedback"]["post"]["responses"]["200"]["content"]["application/json"]["schema"]
     assert paths["/agent/chat"]["post"]["responses"]["200"]["content"]["application/json"]["schema"]
+    assert "/identity/status" in paths
+    assert "/identity/agents" in paths
+    assert "/flights/search" in paths
+    assert "/guidance/search" in paths
 
 
 def test_full_check_emergency_and_verification_shapes(tmp_path: Path) -> None:

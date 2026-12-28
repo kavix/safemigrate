@@ -75,6 +75,52 @@ class HealthResponse(BaseModel):
     service: str
 
 
+class IdentityStatusResponse(BaseModel):
+    enabled: bool
+    reachable: bool
+    protects_checks: bool
+    protects_chat: bool
+    protects_booking: bool
+    protects_guidance: bool
+    worker_login_required: bool
+
+
+class IdentityAgentResponse(BaseModel):
+    name: str
+    role: Literal["coordinator", "agency", "flight", "telegram", "api"]
+    credentials_configured: bool
+    a2a_url: Optional[str] = None
+    card_public: Optional[bool] = None
+    tasks_require_token: Optional[bool] = None
+
+
+class IdentityAgentsResponse(BaseModel):
+    enabled: bool
+    reachable: bool
+    agents: list[IdentityAgentResponse]
+
+
+class FlightSearchRequest(BaseModel):
+    destination_airport: str
+    departure_date: str
+    passengers: int = Field(default=1, ge=1, le=9)
+
+
+class FlightHoldRequest(BaseModel):
+    offer_id: str
+    passengers: int = Field(default=1, ge=1, le=9)
+
+
+class FlightPayRequest(BaseModel):
+    booking_id: str
+    payment_method: Literal["agency_counter", "bank_transfer"]
+
+
+class GuidanceSearchRequest(BaseModel):
+    query: str
+    limit: int = Field(default=3, ge=1, le=5)
+
+
 class AgencyCheckResponse(BaseModel):
     check_id: int
     agency: AgencyLookupResult

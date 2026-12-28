@@ -26,7 +26,13 @@ from carrer_agent.tools.jev_decisions import (
 )
 from carrer_agent.tools.safety import detect_emergency_signal, find_contact
 from carrer_agent.tools.scoring import calculate_risk_score, create_handoff_summary
+from carrer_agent.tools.booking import (
+    confirm_payment,
+    hold_booking,
+    search_flights,
+)
 from carrer_agent.tools.flight import parse_ticket_facts, verify_flight_ticket
+from carrer_agent.tools.rag import retrieve_guidance
 from carrer_agent.tools.vacancy_fee import (
     check_fee,
     detect_scam_patterns,
@@ -433,3 +439,40 @@ def create_handoff_summary_tool(
         country=country,
     )
     return summary.model_dump(mode="json")
+
+
+def retrieve_official_guidance_tool(query: str, limit: int = 3) -> dict:
+    """Retrieve official SLBFE guidance chunks. This does not compute a verdict.
+
+    Args:
+        query: Worker question or situation text.
+        limit: Maximum number of official guidance chunks to return.
+
+    Returns:
+        Dict with retrieved official facts, source URLs, and retrieval backend.
+    """
+    hits = retrieve_guidance(query, limit=limit)
+    return {
+        "hits": [hit.model_dump(mode="json") for hit in hits],
+        "disclaimer": "SafeMigrate never declares a job or agency safe. Call SLBFE 1989.",
+    }
+
+
+def search_flights_tool(destination_airport: str, departure_date: str, passengers: int = 1) -> dict:
+    """Search Colombo departures. Does not collect passenger names or card details."""
+    from datetime import date
+
+    offers = search_flights(destination_airport, date.fromisoformat(departure_date), passengers)
+    return {"origin_airport": "CMB", "offers": [offer.model_dump(mode="json") for offer in offers]}
+
+
+def hold_flight_booking_tool(offer_id: str, passengers: int = 1) -> dict:
+    """Hold seats for a searched offer without storing passenger names."""
+    return hold_booking(offer_id, passengers).model_dump(mode="json")
+
+
+def confirm_flight_payment_tool(booking_id: str, payment_method: str) -> dict:
+    """Confirm agency-counter or bank-transfer payment without storing card numbers."""
+    if payment_method not in ("agency_counter", "bank_transfer"):
+        raise ValueError("Choose agency_counter or bank_transfer.")
+    return confirm_payment(booking_id, payment_method).model_dump(mode="json")  # type: ignore[arg-type]

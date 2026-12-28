@@ -164,6 +164,146 @@ def verify_access_token(
     )
 
 
+def identity_status() -> dict[str, Any]:
+    """Return a public ThunderID status without exposing client secrets."""
+    enabled = thunderid_enabled()
+    reachable = False
+    if enabled:
+        try:
+            with _http_client() as client:
+                response = client.get(f"{thunderid_base_url()}/oauth2/jwks")
+                reachable = response.status_code == 200
+        except Exception:  # noqa: BLE001 — status must stay public and fail closed
+            reachable = False
+    return {
+        "enabled": enabled,
+        "reachable": reachable,
+        "protects_checks": enabled,
+        "protects_chat": enabled,
+        "protects_booking": enabled,
+        "protects_guidance": enabled,
+        "worker_login_required": False,
+    }
+
+
+_SAFE_MIGRATE_AGENTS: tuple[dict[str, Optional[str]], ...] = (
+    {
+        "name": "safemigrate_checker",
+        "role": "coordinator",
+        "a2a_url_env": "SAFEMIGRATE_A2A_URL",
+        "default_a2a_url": "http://localhost:8002",
+    },
+    {
+        "name": "agency_vacancy_agent",
+        "role": "agency",
+        "a2a_url_env": "SAFEMIGRATE_AGENCY_A2A_URL",
+        "default_a2a_url": "http://localhost:8001",
+    },
+    {
+        "name": "flight_ticket_agent",
+        "role": "flight",
+        "a2a_url_env": "SAFEMIGRATE_FLIGHT_A2A_URL",
+        "default_a2a_url": "http://localhost:8003",
+    },
+    {
+        "name": "safemigrate_telegram",
+        "role": "telegram",
+        "a2a_url_env": None,
+        "default_a2a_url": None,
+    },
+    {
+        "name": "safemigrate_api",
+        "role": "api",
+        "a2a_url_env": None,
+        "default_a2a_url": None,
+    },
+)
+
+
+def _credentials_configured(agent_name: str) -> bool:
+    prefix = agent_name.upper()
+    client_id = os.getenv(f"THUNDERID_{prefix}_CLIENT_ID", "").strip()
+    client_secret = os.getenv(f"THUNDERID_{prefix}_CLIENT_SECRET", "").strip()
+    return bool(client_id and client_secret)
+
+
+def _probe_client() -> httpx.Client:
+    return httpx.Client(verify=_ssl_verify(), timeout=3.0)
+
+
+def _probe_a2a(base_url: str) -> tuple[bool, bool]:
+    """Return whether the agent card is public and unauthenticated tasks are rejected."""
+    card_public = False
+    tasks_require_token = False
+    try:
+        with _probe_client() as client:
+            card = client.get(f"{base_url.rstrip('/')}/.well-known/agent-card.json")
+            card_public = card.status_code == 200
+            if thunderid_enabled():
+                denied = client.post(
+                    f"{base_url.rstrip('/')}/",
+                    json={"jsonrpc": "2.0", "id": 1, "method": "tasks/get"},
+                )
+                tasks_require_token = denied.status_code == 401
+    except Exception:  # noqa: BLE001 — public status must fail closed
+        return False, False
+    return card_public, tasks_require_token
+
+
+def _probe_api() -> tuple[bool, bool]:
+    """Return whether the API is reachable and unauthenticated checks are rejected."""
+    audience = os.getenv("THUNDERID_API_AUDIENCE", "http://localhost:8000").rstrip("/")
+    health_ok = False
+    tasks_require_token = False
+    try:
+        with _probe_client() as client:
+            health = client.get(f"{audience}/health")
+            health_ok = health.status_code == 200
+            if thunderid_enabled():
+                denied = client.post(
+                    f"{audience}/check/agency",
+                    json={"name": "status-probe"},
+                )
+                tasks_require_token = denied.status_code == 401
+    except Exception:  # noqa: BLE001 — public status must fail closed
+        return False, False
+    return health_ok, tasks_require_token
+
+
+def agent_identity_status() -> dict[str, Any]:
+    """Return public SafeMigrate agent registration and A2A protection status."""
+    status = identity_status()
+    agents: list[dict[str, Any]] = []
+    for spec in _SAFE_MIGRATE_AGENTS:
+        name = str(spec["name"])
+        role = str(spec["role"])
+        a2a_url: Optional[str] = None
+        card_public: Optional[bool] = None
+        tasks_require_token: Optional[bool] = None
+        if spec["default_a2a_url"]:
+            env_name = spec["a2a_url_env"]
+            configured = os.getenv(env_name, "").strip() if env_name else ""
+            a2a_url = (configured or str(spec["default_a2a_url"])).rstrip("/")
+            card_public, tasks_require_token = _probe_a2a(a2a_url)
+        elif role == "api":
+            card_public, tasks_require_token = _probe_api()
+        agents.append(
+            {
+                "name": name,
+                "role": role,
+                "credentials_configured": _credentials_configured(name),
+                "a2a_url": a2a_url,
+                "card_public": card_public,
+                "tasks_require_token": tasks_require_token,
+            }
+        )
+    return {
+        "enabled": status["enabled"],
+        "reachable": status["reachable"],
+        "agents": agents,
+    }
+
+
 def coordinator_access_token(audience: str, scope: str) -> str:
     """Return a coordinator token for the requested resource and scope."""
     return fetch_agent_token("SAFEMIGRATE_CHECKER", resource=audience, scope=scope)
