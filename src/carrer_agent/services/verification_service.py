@@ -2,7 +2,12 @@
 
 from typing import Any
 
-from carrer_agent.api.schemas import AgencyCheckRequest, FeeCheckRequest, FullCheckRequest
+from carrer_agent.api.schemas import (
+    AgencyCheckRequest,
+    FeeCheckRequest,
+    FlightCheckRequest,
+    FullCheckRequest,
+)
 from carrer_agent.models.schemas import Finding
 from carrer_agent.repositories import SafeMigrateRepository
 from carrer_agent.tools.agency import check_license_validity, lookup_agency
@@ -10,11 +15,13 @@ from carrer_agent.tools.contract import apply_contract_rules, cross_check_consis
 from carrer_agent.tools.findings import (
     build_agency_findings,
     build_fee_findings,
+    build_flight_findings,
     build_license_findings,
     build_vacancy_findings,
 )
 from carrer_agent.tools.safety import detect_emergency_signal, find_contact
 from carrer_agent.tools.scoring import calculate_risk_score, create_handoff_summary
+from carrer_agent.tools.flight import verify_flight_ticket
 from carrer_agent.tools.vacancy_fee import (
     check_fee,
     detect_scam_patterns,
@@ -56,6 +63,27 @@ def run_fee_check(repo: SafeMigrateRepository, req: FeeCheckRequest) -> dict[str
     return {
         "check_id": check_id,
         "fee": fee_res.model_dump(mode="json"),
+        "verdict": verdict.model_dump(mode="json"),
+    }
+
+
+def run_flight_check(repo: SafeMigrateRepository, req: FlightCheckRequest) -> dict[str, Any]:
+    """Run deterministic flight-ticket verification and record an anonymized audit."""
+    flight_res = verify_flight_ticket(
+        repo,
+        ticket_text=req.ticket_text,
+        country=req.country,
+        return_ticket_promised=req.return_ticket_promised,
+        ticket_fee_lkr=req.ticket_fee_lkr,
+    )
+    findings = build_flight_findings(flight_res)
+    verdict = calculate_risk_score(findings, missing_key_data=flight_res.missing_key_data)
+    check_id = repo.record_check(
+        verdict, channel=req.channel, language=req.language, input_type="flight"
+    )
+    return {
+        "check_id": check_id,
+        "flight": flight_res.model_dump(mode="json"),
         "verdict": verdict.model_dump(mode="json"),
     }
 
@@ -112,6 +140,24 @@ def run_full_check(repo: SafeMigrateRepository, req: FullCheckRequest) -> dict[s
         c_findings, c_missing = apply_contract_rules(repo, req.contract, country=req.country)
         findings.extend(c_findings)
         missing_key_data = missing_key_data or c_missing
+
+    ticket_text = req.ticket_text or req.message_text
+    if req.ticket_text or (
+        req.ticket_text is None
+        and any(token in (req.message_text or "").upper() for token in ("CMB", "FLIGHT", "TICKET"))
+    ):
+        promised = req.return_ticket_promised
+        if promised is None and req.contract is not None:
+            promised = req.contract.return_ticket_provided
+        flight_res = verify_flight_ticket(
+            repo,
+            ticket_text=ticket_text,
+            country=req.country,
+            return_ticket_promised=promised,
+            ticket_fee_lkr=req.ticket_fee_lkr,
+        )
+        findings.extend(build_flight_findings(flight_res))
+        missing_key_data = missing_key_data or flight_res.missing_key_data
 
     verdict = calculate_risk_score(findings, missing_key_data=missing_key_data)
     contacts = find_contact(repo, situation="verify_agency", location=req.country)

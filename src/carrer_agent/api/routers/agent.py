@@ -3,10 +3,10 @@
 import os
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from carrer_agent.api.schemas import AgentChatRequest, AgentChatResponse
-from carrer_agent.api.security import SlidingWindowRateLimiter, get_client_ip
+from carrer_agent.api.security import SlidingWindowRateLimiter, get_client_ip, require_agent_access
 
 _SESSION_SERVICE = None
 
@@ -27,7 +27,11 @@ def create_agent_router(rate_limiter: Optional[SlidingWindowRateLimiter] = None)
     limiter = rate_limiter or SlidingWindowRateLimiter(max_requests=limit, window_seconds=60)
     router = APIRouter()
 
-    @router.post("/agent/chat", response_model=AgentChatResponse)
+    @router.post(
+        "/agent/chat",
+        response_model=AgentChatResponse,
+        dependencies=[Depends(require_agent_access())],
+    )
     async def agent_chat(req: AgentChatRequest, request: Request) -> AgentChatResponse:
         """Run the multi-agent SafeMigrate coordinator (local or RemoteA2aAgent)."""
         limiter.check(get_client_ip(request))

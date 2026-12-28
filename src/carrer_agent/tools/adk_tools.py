@@ -16,6 +16,7 @@ from carrer_agent.tools.contract import apply_contract_rules
 from carrer_agent.tools.findings import (
     build_agency_findings,
     build_fee_findings,
+    build_flight_findings,
     build_license_findings,
     build_vacancy_findings,
 )
@@ -25,6 +26,7 @@ from carrer_agent.tools.jev_decisions import (
 )
 from carrer_agent.tools.safety import detect_emergency_signal, find_contact
 from carrer_agent.tools.scoring import calculate_risk_score, create_handoff_summary
+from carrer_agent.tools.flight import parse_ticket_facts, verify_flight_ticket
 from carrer_agent.tools.vacancy_fee import (
     check_fee,
     detect_scam_patterns,
@@ -204,6 +206,44 @@ def check_fee_tool(country: str, job_category: str, amount_lkr: float) -> dict:
     return data
 
 
+def parse_ticket_facts_tool(ticket_text: str) -> dict:
+    """Extract privacy-safe flight facts from ticket or offer text.
+
+    Passenger names, passport/NIC numbers, and PNRs are stripped before parsing.
+    """
+    return parse_ticket_facts(ticket_text).model_dump(mode="json")
+
+
+def verify_flight_ticket_tool(
+    ticket_text: str,
+    country: Optional[str] = None,
+    return_ticket_promised: Optional[bool] = None,
+    ticket_fee_lkr: Optional[float] = None,
+) -> dict:
+    """Verify a promised ticket route against known CMB services and the job country.
+
+    Args:
+        ticket_text: Ticket, itinerary, or offer text. PII is stripped automatically.
+        country: Destination country from the job offer or SLBFE job order.
+        return_ticket_promised: True if the contract or agency promised a return ticket.
+        ticket_fee_lkr: Extra ticket fee demanded from the worker, if any.
+
+    Returns:
+        Dict with status, sanitized facts, matched route, source_url, and findings.
+    """
+    result = verify_flight_ticket(
+        _repo(),
+        ticket_text=ticket_text,
+        country=country,
+        return_ticket_promised=return_ticket_promised,
+        ticket_fee_lkr=ticket_fee_lkr,
+    )
+    findings = build_flight_findings(result)
+    data = result.model_dump(mode="json")
+    data["findings"] = [f.model_dump(mode="json") for f in findings]
+    return data
+
+
 def detect_scam_patterns_tool(text: str) -> dict:
     """Scan job ad or chat text for known recruitment scam patterns.
 
@@ -272,11 +312,12 @@ def cross_validate_findings_tool(
     country: Optional[str] = None,
     job_title: Optional[str] = None,
     agency_id: Optional[str] = None,
+    ticket_destination_airport: Optional[str] = None,
 ) -> dict:
     """Cross-validate findings from specialist agents against SLBFE job orders.
 
     Deduplicates findings, checks that every finding has a source citation,
-    and cross-checks salary/fee/vacancies against matched SLBFE job orders.
+    and cross-checks salary/fee/vacancies/ticket destination against matched SLBFE job orders.
     """
     deduped: dict[tuple[str, str], Finding] = {}
     for item in findings or []:
@@ -290,12 +331,33 @@ def cross_validate_findings_tool(
             from carrer_agent.tools.contract import cross_check_consistency
 
             ad_stub = AdExtractionResult(advertised_salary=offered_salary) if offered_salary else None
+            job_order = vac.matched_job_orders[0]
             for extra in cross_check_consistency(
                 ad=ad_stub,
-                job_order=vac.matched_job_orders[0],
+                job_order=job_order,
                 demanded_fee_lkr=demanded_fee_lkr,
             ):
                 deduped[(extra.checker, extra.label)] = extra
+            if ticket_destination_airport:
+                routes = [
+                    route
+                    for route in _repo().list_flight_routes()
+                    if route.destination_airport.upper() == ticket_destination_airport.upper()
+                ]
+                if routes and routes[0].destination_country.lower() != job_order.country.lower():
+                    mismatch = Finding(
+                        checker="cross_checker",
+                        label="ticket_job_order_country_mismatch",
+                        severity="high",
+                        points=30,
+                        evidence_text=(
+                            f"Ticket destination {ticket_destination_airport} is in "
+                            f"{routes[0].destination_country}, but the SLBFE job order is for "
+                            f"{job_order.country}."
+                        ),
+                        source_url=job_order.source_url,
+                    )
+                    deduped[(mismatch.checker, mismatch.label)] = mismatch
 
     validated = list(deduped.values())
     missing_citations = [f.label for f in validated if not f.source_url]

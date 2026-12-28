@@ -145,7 +145,21 @@ class A2AChatBridge:
 
     async def _get_client(self) -> Client:
         if self._client is None:
-            self._client = await create_client(self.a2a_url)
+            client_config = None
+            from carrer_agent.identity.thunderid import fetch_agent_token, thunderid_enabled
+
+            if thunderid_enabled():
+                import httpx
+                from a2a.client.client import ClientConfig
+
+                token = fetch_agent_token(
+                    "SAFEMIGRATE_TELEGRAM",
+                    resource=os.getenv("THUNDERID_COORDINATOR_AUDIENCE", "http://localhost:8002"),
+                    scope="agent:access",
+                )
+                http_client = httpx.AsyncClient(headers={"Authorization": f"Bearer {token}"})
+                client_config = ClientConfig(httpx_client=http_client)
+            self._client = await create_client(self.a2a_url, client_config=client_config)
         return self._client
 
     def reset_chat(self, chat_id: int) -> None:

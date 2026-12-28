@@ -69,6 +69,20 @@ class JobOrderRow(Base):
     last_updated: Mapped[date] = mapped_column(Date)
 
 
+class FlightRouteRow(Base):
+    """Known CMB flight route used to verify promised tickets."""
+
+    __tablename__ = "flight_routes"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    origin_airport: Mapped[str] = mapped_column(String(8), index=True)
+    destination_airport: Mapped[str] = mapped_column(String(8), index=True)
+    destination_country: Mapped[str] = mapped_column(String(128), index=True)
+    airline: Mapped[str] = mapped_column(String(128))
+    source_url: Mapped[str] = mapped_column(Text)
+    last_updated: Mapped[date] = mapped_column(Date)
+
+
 class FeeLimitRow(Base):
     """Published SLBFE maximum recruitment fee."""
 

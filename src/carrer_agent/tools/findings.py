@@ -7,9 +7,11 @@ from carrer_agent.models.schemas import (
     FeeCheckResult,
     Finding,
     LicenseStatusResult,
+    FlightCheckResult,
     VacancyLookupResult,
 )
 from carrer_agent.repositories.seed_data import (
+    CMB_AIRPORT_SOURCE,
     SLBFE_AGENCY_SOURCE,
     SLBFE_CHARTER_SOURCE,
 )
@@ -164,3 +166,14 @@ def build_fee_findings(fee: FeeCheckResult, amount_lkr: float) -> list[Finding]:
             source_date=fee.effective_date.isoformat() if fee.effective_date else None,
         )
     ]
+
+
+def build_flight_findings(result: FlightCheckResult) -> list[Finding]:
+    """Return cited flight findings, filling a default source_url when missing."""
+    findings: list[Finding] = []
+    for finding in result.findings:
+        if finding.source_url:
+            findings.append(finding)
+            continue
+        findings.append(finding.model_copy(update={"source_url": CMB_AIRPORT_SOURCE}))
+    return findings

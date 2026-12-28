@@ -79,6 +79,32 @@ class FeeLimitRecord(BaseModel):
     note: Optional[str] = None
 
 
+class FlightRouteRecord(BaseModel):
+    """Known CMB departure route used to verify promised migrant-worker tickets."""
+
+    id: str
+    origin_airport: str
+    destination_airport: str
+    destination_country: str
+    airline: str
+    source_url: str
+    last_updated: date
+
+
+class FlightTicketFacts(BaseModel):
+    """Privacy-safe ticket facts extracted from untrusted ticket or offer text."""
+
+    airline: Optional[str] = None
+    flight_number: Optional[str] = None
+    origin_airport: Optional[str] = None
+    destination_airport: Optional[str] = None
+    departure_date: Optional[str] = None
+    trip_type: Optional[Literal["one_way", "return"]] = None
+    ticket_fee_lkr: Optional[float] = None
+    sanitized_text: str = ""
+    readable: bool = False
+
+
 class CountryContractRule(BaseModel):
     """Destination-specific contract rule."""
 
@@ -114,6 +140,18 @@ class Finding(BaseModel):
     evidence_text: str
     source_url: str
     source_date: Optional[str] = None
+
+
+class FlightCheckResult(BaseModel):
+    """Deterministic flight-ticket verification result."""
+
+    status: Literal["matched", "mismatch", "could_not_verify"]
+    facts: FlightTicketFacts
+    matched_route_id: Optional[str] = None
+    destination_country: Optional[str] = None
+    missing_key_data: bool = False
+    findings: list[Finding] = Field(default_factory=list)
+    source_url: Optional[str] = None
 
 
 class EmergencyCheckResult(BaseModel):

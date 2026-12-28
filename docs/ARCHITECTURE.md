@@ -10,10 +10,12 @@ This document explains every component in SafeMigrate, how they connect at runti
 |---|---|---|---|---|
 | **FastAPI Gateway** | `carrer_agent.api.app:app` (`api/routers/*`, `api/security.py`, `services/verification_service.py`) | `:8000` (HTTP + mounted A2A) | `fastapi`, `uvicorn`, `pydantic`, `sqlalchemy` | Modular REST routers (`/check/*`, `/admin/*`, `/agent/chat`, `/webhook/whatsapp`), security middleware, plus mounted `safemigrate_a2a_app` (`/.well-known/agent-card.json` & `/`) |
 | **Agency A2A Oracle** | `carrer_agent.a2a_server:agency_a2a_app` | `:8001` (A2A) | `a2a-sdk`, `sse-starlette`, `google-adk` | Standalone A2A server exposing `agency_vacancy_agent` + `/.well-known/agent-card.json` |
-| **Coordinator A2A Server** | `carrer_agent.a2a_server:safemigrate_a2a_app` | `:8002` (or mounted on `:8000`) | `a2a-sdk`, `sse-starlette`, `google-adk` | Full multi-agent coordinator exposed over A2A; advertises `RAILWAY_PUBLIC_DOMAIN` when deployed on Railway and delegates to `agency_a2a_app` when `SAFEMIGRATE_USE_REMOTE_A2A=true` |
+| **Flight A2A Verifier** | `carrer_agent.a2a_server:flight_a2a_app` | `:8003` (A2A) | `a2a-sdk`, `sse-starlette`, `google-adk` | Standalone A2A server exposing `flight_ticket_agent` for promised ticket, route, return-ticket, and extra-fee checks |
+| **Coordinator A2A Server** | `carrer_agent.a2a_server:safemigrate_a2a_app` | `:8002` (or mounted on `:8000`) | `a2a-sdk`, `sse-starlette`, `google-adk` | Full multi-agent coordinator exposed over A2A; advertises `RAILWAY_PUBLIC_DOMAIN` when deployed on Railway and delegates to `agency_a2a_app` and `flight_a2a_app` when `SAFEMIGRATE_USE_REMOTE_A2A=true` |
+| **ThunderID Identity** | `carrer_agent.identity.thunderid` | `https://localhost:8090` | `httpx`, `PyJWT`, `cryptography` | Client-credentials tokens, RFC 8693 token exchange, and JWKS verification of `iss`, `aud`, `exp`, and required scopes |
 | **Telegram A2A Bot** | `carrer_agent.telegram_bot:cli_main` (`safemigrate-telegram`) | Long-polling | `httpx`, `a2a-sdk`, `python-dotenv` | Worker-facing Telegram bot acting as an A2A client with per-chat `context_id`, URL scheme normalization, and raw-dict response formatting |
 | **ADK Dev UI** | `uv run adk web src/carrer_agent` | `:8000` (Dev only) | `google-adk` | Local interactive agent inspector & trace viewer |
-| **Coordinator & Specialists** | `carrer_agent.agents.coordinator`, `specialists` | In-process or Remote A2A | `google-adk`, `litellm` | `safemigrate_checker` orchestrating 5 specialist agents |
+| **Coordinator & Specialists** | `carrer_agent.agents.coordinator`, `specialists` | In-process or Remote A2A | `google-adk`, `litellm` | `safemigrate_checker` orchestrating 6 specialist agents |
 | **Model Router** | `carrer_agent.model_router` | In-process | `google-adk`, `litellm`, `python-dotenv` | Primary selection (Gemini / Groq / Mistral) + 429/quota fallback |
 | **SLBFE Ingestion Pipeline** | `carrer_agent.ingestion.pipeline:cli_main` (`safemigrate-ingest`) | CLI / `/admin/ingest` | `httpx`, `beautifulsoup4`, `pydantic` | Scrapes SLBFE valid agencies, suspended/cancelled agencies, and active job orders |
 | **In-Memory Cache** | `carrer_agent.cache.redis_cache` | In-process | stdlib (`json`, `time`) | TTL cache for fetched SLBFE HTML pages during ingestion |
@@ -33,6 +35,7 @@ flowchart LR
 
     CoordA2A --> Triage["safety_triage_agent"]
     CoordA2A -->|RemoteA2aAgent\nHTTP :8001| AgencyA2A["safemigrate-a2a :8001\n(agency_vacancy_agent)"]
+    CoordA2A -->|RemoteA2aAgent\nHTTP :8003| FlightA2A["safemigrate-flight-a2a :8003\n(flight_ticket_agent)"]
     CoordA2A --> Forensics["contract_forensics_agent"]
     CoordA2A --> Validator["cross_validator_agent"]
     CoordA2A --> Report["risk_report_agent"]
@@ -46,13 +49,14 @@ flowchart LR
 
 1. **Triage First (`safety_triage_agent`)**: Every message is checked for abroad emergencies (passport held, abuse, detention) using keyword rules + optional TypeSafe **Jev** System-1 classification (`check_emergency_signal_tool`). If an emergency is detected, `find_contact_tool` returns SLBFE `1989`, Embassy, and CID contacts immediately.
 2. **Agency, Vacancy & Fee (`agency_vacancy_agent`)**: In Docker Compose (`SAFEMIGRATE_USE_REMOTE_A2A=true`), `safemigrate-api` and `safemigrate-coordinator-a2a` call `safemigrate-a2a` (`:8001`) over A2A (`RemoteA2aAgent`). It runs fuzzy agency matching, clone phone detection, cancelled-owner overlap, license status, approved SLBFE job order lookup, and fee limit comparison.
-3. **Contract & Scam Forensics (`contract_forensics_agent`)**: Scans untrusted ad/contract text for scam patterns and prompt-injection attempts (`detect_scam_patterns_tool`), then checks extracted contract terms against country rules (`check_contract_terms_tool`).
-4. **Cross-Validation (`cross_validator_agent`)**: Deduplicates findings, verifies `source_url` citations, and cross-checks offered salary / demanded fee / remaining vacancies against matched SLBFE job orders (`cross_validate_findings_tool`).
-5. **Deterministic Scoring & Report (`risk_report_agent`)**: Passes collected findings to `calculate_risk_score_tool` (pure Python scoring — never LLM-invented) and optionally `create_handoff_summary_tool`, then formats a plain-language report in Sinhala, Tamil, or English.
+3. **Flight Ticket Verification (`flight_ticket_agent`)**: Checks promised CMB routes, destination country, return-ticket promises, extra ticket fees, and fake-ticket patterns. Remote mode calls `safemigrate-flight-a2a` (`:8003`). Passenger names, passport/NIC numbers, and PNRs are stripped first.
+4. **Contract & Scam Forensics (`contract_forensics_agent`)**: Scans untrusted ad/contract text for scam patterns and prompt-injection attempts (`detect_scam_patterns_tool`), then checks extracted contract terms against country rules (`check_contract_terms_tool`).
+5. **Cross-Validation (`cross_validator_agent`)**: Deduplicates findings, verifies `source_url` citations, and cross-checks offered salary / demanded fee / remaining vacancies / ticket destination against matched SLBFE job orders (`cross_validate_findings_tool`).
+6. **Deterministic Scoring & Report (`risk_report_agent`)**: Passes collected findings to `calculate_risk_score_tool` (pure Python scoring — never LLM-invented) and optionally `create_handoff_summary_tool`, then formats a plain-language report in Sinhala, Tamil, or English.
 
 ---
 
-### B. Deterministic FastAPI Flow (`/check/agency`, `/check/fee`, `/check/full`)
+### B. Deterministic FastAPI Flow (`/check/agency`, `/check/fee`, `/check/flight`, `/check/full`)
 
 The modular routers in [`src/carrer_agent/api/routers/`](../src/carrer_agent/api/routers/checks.py) validate HTTP payloads and call [`src/carrer_agent/services/verification_service.py`](../src/carrer_agent/services/verification_service.py) directly, bypassing LLM orchestration for low-latency deterministic JSON responses.
 
@@ -63,6 +67,7 @@ The modular routers in [`src/carrer_agent/api/routers/`](../src/carrer_agent/api
 - **WhatsApp Signature (`verify_whatsapp_signature`)**: Validates Meta `X-Hub-Signature-256` when `WHATSAPP_APP_SECRET` is configured.
 - **Security Headers (`SecurityHeadersMiddleware`)**: Sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store` on `/check/*` and `/admin/*`.
 - **CORS (`CORSMiddleware`)**: Allows browser clients (`safemigrate-ui`, WebMCP tools) from `SAFEMIGRATE_CORS_ORIGINS` for `GET`/`POST`/`OPTIONS` with `Content-Type`, `X-API-Key`, and `Authorization`. Unset defaults to local dev origins; production allows `https://kavix.github.io`.
+- **ThunderID (`require_thunderid_token`, `ThunderIDA2AMiddleware`)**: When `THUNDERID_ENABLED=true`, verification endpoints require `verify:read`, `/agent/chat` and A2A `POST /` require the matching agent scope, and AgentCard `GET /.well-known/agent-card.json` stays readable. `/health` stays public.
 
 ---
 
@@ -91,6 +96,8 @@ Every ADK tool exposed to the specialist agents lives in [`src/carrer_agent/tool
 | `check_license_validity_tool` | `agency_vacancy_agent` | `tools/agency.py::check_license_validity` | `agencies` | `sqlalchemy`, `pydantic`, stdlib (`datetime`) |
 | `lookup_vacancy_tool` | `agency_vacancy_agent` | `tools/vacancy_fee.py::lookup_vacancy` | `job_orders` | `rapidfuzz` (job title/employer similarity), `sqlalchemy`, `pydantic` |
 | `check_fee_tool` | `agency_vacancy_agent` | `tools/vacancy_fee.py::check_fee` | `fee_limits` | `sqlalchemy`, `pydantic`, stdlib (`datetime`) |
+| `parse_ticket_facts_tool` | `flight_ticket_agent` | `tools/flight.py::parse_ticket_facts` | None | `pydantic`, stdlib (`re`) |
+| `verify_flight_ticket_tool` | `flight_ticket_agent` | `tools/flight.py::verify_flight_ticket` | `flight_routes` | `sqlalchemy`, `pydantic`, stdlib (`re`) |
 | `detect_scam_patterns_tool` | `contract_forensics_agent` | `tools/vacancy_fee.py::detect_scam_patterns`<br>`tools/jev_decisions.py::jev_screen_scam_signals` | None | `typesafe-sdk` (optional semantic scam/injection gating), `pydantic`, stdlib (`re`) |
 | `check_contract_terms_tool` | `contract_forensics_agent` | `tools/contract.py::apply_contract_rules` | `country_contract_rules` | `sqlalchemy`, `pydantic` |
 | `cross_validate_findings_tool` | `cross_validator_agent` | `tools/vacancy_fee.py::lookup_vacancy`<br>`tools/contract.py::cross_check_consistency` | `job_orders` | `rapidfuzz`, `sqlalchemy`, `pydantic` |
@@ -116,6 +123,7 @@ Defined in [`src/carrer_agent/repositories/db_models.py`](../src/carrer_agent/re
 - `fee_limits` — Published SLBFE maximum chargeable fee limits by country & job category.
 - `country_contract_rules` — Country-specific minimum wage, max working hours, and mandatory clauses.
 - `official_contacts` — Verified hotlines (SLBFE `1989`, CID) and 50+ Sri Lankan diplomatic missions worldwide (with country alias matching in `tools/safety.py`).
+- `flight_routes` — Seeded CMB routes to common SLBFE destination countries used by flight-ticket verification.
 - `verification_checks` — Anonymized check audit log (no PII, no passport/NIC numbers).
 - `check_feedback` — User helpfulness feedback linked to `check_id`.
 
@@ -132,7 +140,11 @@ Defined in [`src/carrer_agent/repositories/db_models.py`](../src/carrer_agent/re
 | `SAFEMIGRATE_DATABASE_URL` | `sqlite:///./safemigrate.db` | `SqlSafeMigrateRepository` (`sqlite:///` or `postgresql+psycopg://`) |
 | `SAFEMIGRATE_USE_REMOTE_A2A` | `false` | `coordinator.py` (`RemoteA2aAgent` to `SAFEMIGRATE_AGENCY_A2A_URL`) |
 | `SAFEMIGRATE_AGENCY_A2A_URL` | `http://localhost:8001` | Coordinator → Agency A2A Oracle |
+| `SAFEMIGRATE_FLIGHT_A2A_URL` | `http://localhost:8003` | Coordinator → Flight A2A Verifier |
 | `SAFEMIGRATE_A2A_URL` | `http://localhost:8002` | `safemigrate-telegram` → Coordinator A2A Server |
+| `THUNDERID_ENABLED` | `false` | Turns on ThunderID bearer checks for agents and verification |
+| `THUNDERID_BASE_URL` | `https://localhost:8090` | ThunderID issuer, token, and JWKS base URL |
+| `THUNDERID_VERIFY_SSL` | `false` | Local ThunderID TLS verification flag |
 | `TELEGRAM_BOT_TOKEN` | — | `safemigrate-telegram` |
 | `SAFEMIGRATE_ENV` | `development` | `api/security.py` (`production` enforces `SAFEMIGRATE_ADMIN_KEY`) |
 | `SAFEMIGRATE_CORS_ORIGINS` | dev origins / `https://kavix.github.io` in production | `api/app.py` (`CORSMiddleware` allowlist) |

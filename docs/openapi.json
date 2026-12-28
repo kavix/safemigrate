@@ -67,15 +67,33 @@
       "post": {
         "summary": "Check Agency Endpoint",
         "operationId": "check_agency_endpoint_check_agency_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AgencyCheckRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -105,15 +123,33 @@
       "post": {
         "summary": "Check Fee Endpoint",
         "operationId": "check_fee_endpoint_check_fee_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/FeeCheckRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -139,19 +175,93 @@
         }
       }
     },
+    "/check/flight": {
+      "post": {
+        "summary": "Check Flight Endpoint",
+        "operationId": "check_flight_endpoint_check_flight_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlightCheckRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlightCheckResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/check/full": {
       "post": {
         "summary": "Full Check Endpoint",
         "operationId": "full_check_endpoint_check_full_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/FullCheckRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -167,14 +277,14 @@
                       "$ref": "#/components/schemas/EmergencyHelpResponse"
                     }
                   ],
-                  "title": "Response Full Check Endpoint Check Full Post",
                   "discriminator": {
                     "propertyName": "mode",
                     "mapping": {
                       "verification": "#/components/schemas/FullVerificationResponse",
                       "emergency_help": "#/components/schemas/EmergencyHelpResponse"
                     }
-                  }
+                  },
+                  "title": "Response Full Check Endpoint Check Full Post"
                 }
               }
             }
@@ -196,15 +306,33 @@
       "post": {
         "summary": "Submit Feedback",
         "operationId": "submit_feedback_feedback_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/FeedbackRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -383,15 +511,33 @@
         "summary": "Agent Chat",
         "description": "Run the multi-agent SafeMigrate coordinator (local or RemoteA2aAgent).",
         "operationId": "agent_chat_agent_chat_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AgentChatRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -1267,6 +1413,249 @@
         "title": "Finding",
         "description": "Single evidence-backed finding produced by a deterministic checker."
       },
+      "FlightCheckRequest": {
+        "properties": {
+          "ticket_text": {
+            "type": "string",
+            "title": "Ticket Text"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "return_ticket_promised": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Ticket Promised"
+          },
+          "ticket_fee_lkr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Fee Lkr"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "default": "api"
+          },
+          "language": {
+            "type": "string",
+            "title": "Language",
+            "default": "en"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticket_text"
+        ],
+        "title": "FlightCheckRequest"
+      },
+      "FlightCheckResponse": {
+        "properties": {
+          "check_id": {
+            "type": "integer",
+            "title": "Check Id"
+          },
+          "flight": {
+            "$ref": "#/components/schemas/FlightCheckResult"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/RiskVerdict"
+          }
+        },
+        "type": "object",
+        "required": [
+          "check_id",
+          "flight",
+          "verdict"
+        ],
+        "title": "FlightCheckResponse"
+      },
+      "FlightCheckResult": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "mismatch",
+              "could_not_verify"
+            ],
+            "title": "Status"
+          },
+          "facts": {
+            "$ref": "#/components/schemas/FlightTicketFacts"
+          },
+          "matched_route_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Route Id"
+          },
+          "destination_country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Country"
+          },
+          "missing_key_data": {
+            "type": "boolean",
+            "title": "Missing Key Data",
+            "default": false
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "type": "array",
+            "title": "Findings"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "facts"
+        ],
+        "title": "FlightCheckResult",
+        "description": "Deterministic flight-ticket verification result."
+      },
+      "FlightTicketFacts": {
+        "properties": {
+          "airline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Airline"
+          },
+          "flight_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flight Number"
+          },
+          "origin_airport": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Airport"
+          },
+          "destination_airport": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Airport"
+          },
+          "departure_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Departure Date"
+          },
+          "trip_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "one_way",
+                  "return"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Type"
+          },
+          "ticket_fee_lkr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Fee Lkr"
+          },
+          "sanitized_text": {
+            "type": "string",
+            "title": "Sanitized Text",
+            "default": ""
+          },
+          "readable": {
+            "type": "boolean",
+            "title": "Readable",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "FlightTicketFacts",
+        "description": "Privacy-safe ticket facts extracted from untrusted ticket or offer text."
+      },
       "FullCheckRequest": {
         "properties": {
           "message_text": {
@@ -1349,6 +1738,39 @@
                 "type": "null"
               }
             ]
+          },
+          "ticket_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Text"
+          },
+          "return_ticket_promised": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Ticket Promised"
+          },
+          "ticket_fee_lkr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Fee Lkr"
           },
           "channel": {
             "type": "string",

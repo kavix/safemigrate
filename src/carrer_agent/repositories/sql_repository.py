@@ -10,6 +10,7 @@ from carrer_agent.models.schemas import (
     AgencyRecord,
     CountryContractRule,
     FeeLimitRecord,
+    FlightRouteRecord,
     JobOrderRecord,
     OfficialContact,
     RiskVerdict,
@@ -24,6 +25,7 @@ from carrer_agent.repositories.db_models import (
     CountryContractRuleRow,
     FeeLimitRow,
     FeedbackRow,
+    FlightRouteRow,
     JobOrderRow,
     OfficialContactRow,
 )
@@ -32,6 +34,7 @@ from carrer_agent.repositories.seed_data import (
     SEED_CONTACTS,
     SEED_CONTRACT_RULES,
     SEED_FEE_LIMITS,
+    SEED_FLIGHT_ROUTES,
     SEED_JOB_ORDERS,
     SEED_OWNER_EVENTS,
 )
@@ -69,6 +72,24 @@ class SqlSafeMigrateRepository(SafeMigrateRepository):
             ]
             if missing_contacts:
                 session.add_all(missing_contacts)
+                session.commit()
+
+            existing_route_ids = set(session.scalars(select(FlightRouteRow.id)).all())
+            missing_routes = [
+                FlightRouteRow(
+                    id=route.id,
+                    origin_airport=route.origin_airport,
+                    destination_airport=route.destination_airport,
+                    destination_country=route.destination_country,
+                    airline=route.airline,
+                    source_url=route.source_url,
+                    last_updated=route.last_updated,
+                )
+                for route in SEED_FLIGHT_ROUTES
+                if route.id not in existing_route_ids
+            ]
+            if missing_routes:
+                session.add_all(missing_routes)
                 session.commit()
 
             count = session.scalar(select(func.count()).select_from(AgencyRow)) or 0
@@ -276,6 +297,22 @@ class SqlSafeMigrateRepository(SafeMigrateRepository):
                 )
             session.commit()
         return len(records)
+
+    def list_flight_routes(self) -> list[FlightRouteRecord]:
+        with self._session_factory() as session:
+            rows = session.scalars(select(FlightRouteRow)).all()
+            return [
+                FlightRouteRecord(
+                    id=r.id,
+                    origin_airport=r.origin_airport,
+                    destination_airport=r.destination_airport,
+                    destination_country=r.destination_country,
+                    airline=r.airline,
+                    source_url=r.source_url,
+                    last_updated=r.last_updated,
+                )
+                for r in rows
+            ]
 
     def list_fee_limits(self) -> list[FeeLimitRecord]:
         with self._session_factory() as session:

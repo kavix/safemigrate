@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
 
-**SafeMigrate** is an AI-powered verification assistant built with **Google ADK**, **Gemini / Groq**, and **Jev (TypeSafe System-1)** to help Sri Lankan migrant workers verify foreign employment agencies, job advertisements, recruitment fees, and employment contracts before paying money or signing anything.
+**SafeMigrate** is an AI-powered verification assistant built with **Google ADK**, **Gemini / Groq**, and **Jev (TypeSafe System-1)** to help Sri Lankan migrant workers verify foreign employment agencies, job advertisements, recruitment fees, promised flight tickets, and employment contracts before paying money or signing anything.
 
 > **Important Disclaimer:** SafeMigrate provides informational checks grounded in official SLBFE data and fixed Python rules—not legal advice. It **never** declares a job *"safe"*. It reports **"No red flags found"**, **"Check these points"**, **"High risk, do not pay or sign"**, or **"Could not verify"**. For official verification or complaints, call the **SLBFE 24-hour hotline: `1989`**.
 
@@ -109,6 +109,7 @@ classDiagram
 - **Safety Pre-Router (`detect_emergency_signal` + Jev Triage)**: Immediately detects urgent distress abroad (held passport, abuse, unpaid wages, trafficking) — including paraphrased Sinhala, Tamil, or English — and returns SLBFE `1989`, Embassy Labour Section, and Police/CID contacts without asking intake questions.
 - **Agency & Clone Detection (`lookup_agency`, `check_license_validity`)**: Fuzzy-matches agency names across English, Sinhala, and Tamil aliases, normalizes Sri Lankan phone numbers (`011...` / `+94...`), detects **clone agencies** (name matches, phone differs), checks license expiry/suspension, and flags owner overlap with cancelled agencies.
 - **Vacancy, Fee & Scam Checks (`lookup_vacancy`, `check_fee`, `detect_scam_patterns` + Jev Screen)**: Matches ads against approved SLBFE job orders, compares demanded fees in LKR against published maximums (with outdated-formula warnings), and screens for scam patterns and prompt-injection attempts.
+- **Flight Ticket Verification (`parse_ticket_facts`, `verify_flight_ticket`)**: Checks promised CMB routes, destination country, return-ticket promises, extra ticket fees, and fake-ticket patterns. Passenger names, passport/NIC numbers, and PNRs are stripped before tools, logs, or storage.
 - **Contract Rules & Cross-Checking (`apply_contract_rules`, `cross_check_consistency`)**: Checks salary, daily working hours, illegal fee deductions, passport-retention clauses, unreadable pages, and bait-and-switch mismatches between ads and contracts.
 - **Deterministic Risk Scoring (`calculate_risk_score`, `create_handoff_summary`)**: Computes verdicts from fixed point rules in Python (`0–19` *No red flags found*, `20–49` *Check these points*, `50+` or critical override *High risk, do not pay or sign*, missing data *Could not verify*) and generates a privacy-safe handoff summary.
 - **Privacy by Design**: Uploaded images are resized/compressed and EXIF-stripped in memory (`preprocess_image`) and never saved to disk; no passport numbers or NICs are stored.
@@ -119,10 +120,10 @@ classDiagram
 
 | Layer | Technology |
 | :--- | :--- |
-| **Agent Framework** | Google ADK (`google-adk`), `safemigrate_checker` + 5 specialists |
+| **Agent Framework** | Google ADK (`google-adk`), `safemigrate_checker` + 6 specialists |
 | **LLM Routing & Fallback** | Gemini (`google-genai`) + Groq / Mistral rotation via `litellm` |
 | **System-1 Decision Model** | Jev (`typesafe-sdk`) for fast emergency, intent, language, scam & injection gating |
-| **API, Security & A2A** | FastAPI (modular routers + `api/security.py`), `a2a-sdk`, `sse-starlette` |
+| **API, Security, Identity & A2A** | FastAPI (modular routers + `api/security.py`), ThunderID JWKS verification, `a2a-sdk`, `sse-starlette` |
 | **Channels** | Telegram A2A Bot (`safemigrate-telegram`), WhatsApp webhook (`X-Hub-Signature-256`) |
 | **Database & Ingestion** | SQLAlchemy (SQLite / Postgres via `psycopg`), `httpx`, `beautifulsoup4` (live SLBFE) |
 | **Validation & Matching** | Pydantic v2, `rapidfuzz`, Pillow |
@@ -134,16 +135,17 @@ classDiagram
 
 ```text
 ├── AGENTS.md                        # AAIF-standard repo rules, security & layering invariants
-├── Dockerfile & docker-compose.yml  # Postgres, Agency A2A (:8001), Coordinator A2A (:8002), API (:8000), Telegram bot
+├── Dockerfile & docker-compose.yml  # Postgres, Agency A2A (:8001), Flight A2A (:8003), Coordinator A2A (:8002), API (:8000), Telegram bot
 ├── docs/
 │   ├── ARCHITECTURE.md              # Component architecture, A2A/Telegram workflows & tool-call dependency matrix
 │   └── PROJECT_PLAN.md              # Full technical plan, data model & evaluation plan
 ├── src/carrer_agent/
 │   ├── agent.py                     # Google ADK root_agent entry point
-│   ├── a2a_server.py                # A2A ASGI apps (agency_a2a_app & safemigrate_a2a_app)
+│   ├── a2a_server.py                # A2A ASGI apps (agency, flight, and coordinator)
+│   ├── identity/                    # ThunderID client-credentials, token exchange, JWKS verification
 │   ├── model_router.py              # Multi-provider primary selection & 429/quota fallback
 │   ├── telegram_bot.py              # Telegram A2A client bot (per-chat context_id)
-│   ├── agents/                      # Coordinator (with RemoteA2aAgent support) + 5 specialists
+│   ├── agents/                      # Coordinator (with RemoteA2aAgent support) + 6 specialists
 │   ├── api/
 │   │   ├── app.py                   # FastAPI gateway factory + A2A lifespan mount
 │   │   ├── schemas.py               # HTTP request models
@@ -184,6 +186,10 @@ Edit `.env` and add your keys (`GOOGLE_API_KEY`, optional `GROQ_API_KEY` / `MIST
   ```zsh
   uv run uvicorn carrer_agent.api.app:app --host 0.0.0.0 --port 8000
   ```
+- **Flight A2A verifier (`:8003`):**
+  ```zsh
+  uv run uvicorn carrer_agent.a2a_server:flight_a2a_app --host 0.0.0.0 --port 8003
+  ```
 - **Telegram A2A Bot (requires `TELEGRAM_BOT_TOKEN` & `SAFEMIGRATE_A2A_URL`):**
   ```zsh
   uv run safemigrate-telegram
@@ -198,6 +204,11 @@ Edit `.env` and add your keys (`GOOGLE_API_KEY`, optional `GROQ_API_KEY` / `MIST
   # or include Telegram bot:
   docker compose --profile telegram up --build
   ```
+- **ThunderID bootstrap (local instance at `https://localhost:8090`):**
+  ```zsh
+  uv run python scripts/bootstrap_thunderid.py
+  ```
+  This registers SafeMigrate resource servers, roles, and agent clients, then writes issued credentials to `.env`. Keep `.thunderid/` and `.env` out of git. When `THUNDERID_ENABLED=true`, `/check/*`, `/feedback`, `/agent/chat`, and A2A task calls require a bearer token. `/health` stays public.
 
 ### 4. Run Tests
 ```zsh
@@ -211,6 +222,7 @@ uv run pytest -v
 - **Licensed agency:** *"Check Lanka Horizon agency, phone 0112345678."*
 - **Clone agency:** *"Check Lanka Horizon, phone 0779999999."*
 - **Fee & scam check:** *"They want 250,000 LKR for a UAE Hospitality job and asked me to pay via eZ Cash today."*
+- **Flight ticket check:** *"The agency promised a return ticket CMB to DXB UL225, but they now say it is one-way and want 45,000 LKR for the ticket."*
 - **Emergency Help Mode:** *"I am in UAE and my sponsor took my passport and is not paying me."*
 
 ---

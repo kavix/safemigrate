@@ -9,6 +9,6 @@ COPY src ./src
 
 RUN uv sync --frozen --no-dev
 
-EXPOSE 8000 8001 8002
+EXPOSE 8000 8001 8002 8003
 
 CMD ["sh", "-c", "/app/.venv/bin/uvicorn carrer_agent.api.app:app --host 0.0.0.0 --port ${PORT:-8000}"]
