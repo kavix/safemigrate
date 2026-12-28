@@ -263,7 +263,12 @@ def _probe_a2a(base_url: str) -> tuple[bool, bool]:
 
 def _probe_api() -> tuple[bool, bool]:
     """Return whether the API is reachable and unauthenticated checks are rejected."""
-    audience = os.getenv("THUNDERID_API_AUDIENCE", "http://localhost:8000").rstrip("/")
+    from carrer_agent.a2a_server import public_api_origin
+
+    audience = (
+        public_api_origin()
+        or os.getenv("THUNDERID_API_AUDIENCE", "http://localhost:8000")
+    ).rstrip("/")
     health_ok = False
     tasks_require_token = False
     try:
@@ -294,7 +299,9 @@ def agent_identity_status() -> dict[str, Any]:
         if spec["default_a2a_url"]:
             env_name = spec["a2a_url_env"]
             configured = os.getenv(env_name, "").strip() if env_name else ""
-            a2a_url = (configured or str(spec["default_a2a_url"])).rstrip("/")
+            from carrer_agent.a2a_server import reported_a2a_url
+
+            a2a_url = reported_a2a_url(role, configured, str(spec["default_a2a_url"]))
             card_public, tasks_require_token = _probe_a2a(a2a_url)
         elif role == "api":
             card_public, tasks_require_token = _probe_api()

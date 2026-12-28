@@ -220,6 +220,7 @@ Edit `.env` and add your keys (`GOOGLE_API_KEY`, optional `XAI_API_KEY` / `GROQ_
   ```zsh
   ./scripts/deploy-k8s.sh
   ```
+- **Railway:** the API service deploys from `main` and starts `scripts/railway-start.sh`. Set `SAFEMIGRATE_SERVICE` per service: `api` (default), `agency-a2a`, `flight-a2a`, `coordinator-a2a`, or `telegram`. Each process listens on `$PORT` and answers `/health`. Coordinator A2A is mounted on the API public URL, and agency/flight A2A are mounted at `/a2a/agency` and `/a2a/flight`. Dedicated A2A services can still override `SAFEMIGRATE_AGENCY_A2A_URL`, `SAFEMIGRATE_FLIGHT_A2A_URL`, and `SAFEMIGRATE_A2A_URL`. Set `SAFEMIGRATE_UI_ORIGIN` if the worker UI is hosted on Railway.
 - **ThunderID bootstrap (local instance at `https://localhost:8090`):**
   ```zsh
   uv run python scripts/bootstrap_thunderid.py

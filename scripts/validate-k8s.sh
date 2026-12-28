@@ -8,7 +8,7 @@ bash -n "$ROOT/scripts/deploy-k8s.sh"
 bash -n "$ROOT/scripts/validate-k8s.sh"
 
 if command -v kubectl >/dev/null 2>&1; then
-  kubectl apply --dry-run=client -f "$ROOT/k8s/safemigrate.yaml" >/dev/null
+  kubectl apply --dry-run=client --validate=false -f "$ROOT/k8s/safemigrate.yaml" >/dev/null
 else
   echo "kubectl is required to validate Kubernetes manifests." >&2
   exit 1

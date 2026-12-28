@@ -6,9 +6,10 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
+COPY scripts/railway-start.sh ./scripts/railway-start.sh
 
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev && chmod +x ./scripts/railway-start.sh
 
 EXPOSE 8000 8001 8002 8003
 
-CMD ["sh", "-c", "/app/.venv/bin/uvicorn carrer_agent.api.app:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "/app/scripts/railway-start.sh"]

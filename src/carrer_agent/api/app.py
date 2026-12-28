@@ -59,14 +59,22 @@ def _cors_origins() -> list[str]:
     if raw is None:
         env = os.getenv("SAFEMIGRATE_ENV", "development").strip().lower()
         if env == "production":
-            return list(DEFAULT_PUBLIC_UI_CORS_ORIGINS)
-        return [*DEFAULT_DEV_CORS_ORIGINS, *DEFAULT_PUBLIC_UI_CORS_ORIGINS]
+            origins = list(DEFAULT_PUBLIC_UI_CORS_ORIGINS)
+        else:
+            origins = [*DEFAULT_DEV_CORS_ORIGINS, *DEFAULT_PUBLIC_UI_CORS_ORIGINS]
+        ui_origin = os.getenv("SAFEMIGRATE_UI_ORIGIN", "").strip().rstrip("/")
+        if ui_origin and ui_origin not in origins:
+            origins.append(ui_origin)
+        return origins
 
     origins = [origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()]
     if "*" in origins:
         raise ValueError(
             "SAFEMIGRATE_CORS_ORIGINS must list explicit origins; '*' is not allowed."
         )
+    ui_origin = os.getenv("SAFEMIGRATE_UI_ORIGIN", "").strip().rstrip("/")
+    if ui_origin and ui_origin not in origins:
+        origins.append(ui_origin)
     return origins
 
 
@@ -77,10 +85,12 @@ def create_app(
 ) -> FastAPI:
     """Create the SafeMigrate FastAPI application."""
     a2a_lifespan = None
+    a2a_mounts = None
     if mount_a2a:
-        from carrer_agent.a2a_server import create_safemigrate_a2a_app
+        from carrer_agent.a2a_server import prepare_api_a2a
 
-        a2a_lifespan = getattr(create_safemigrate_a2a_app().router, "lifespan_context", None)
+        a2a_mounts = prepare_api_a2a()
+        a2a_lifespan = a2a_mounts.lifespan
 
     app = FastAPI(
         title="SafeMigrate API",
@@ -121,6 +131,10 @@ def create_app(
     app.include_router(create_admin_router(repo))
     app.include_router(create_agent_router(rate_limiter=rate_limiter))
     app.include_router(create_webhooks_router(repo))
+
+    if a2a_mounts is not None:
+        app.mount("/a2a/agency", a2a_mounts.agency)
+        app.mount("/a2a/flight", a2a_mounts.flight)
 
     return app
 

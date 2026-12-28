@@ -59,20 +59,29 @@ def test_a2a_apps_serve_agent_card() -> None:
         assert resp.status_code == 200
         card = resp.json()
         assert card["name"] == "agency_vacancy_agent"
+        health = client.get("/health")
+        assert health.status_code == 200
+        assert health.json() == {"status": "ok", "service": "agency-a2a"}
 
     with TestClient(safemigrate_a2a_app) as client:
         resp = client.get("/.well-known/agent-card.json")
         assert resp.status_code == 200
         assert resp.json()["name"] == "safemigrate_checker"
+        health = client.get("/health")
+        assert health.status_code == 200
+        assert health.json() == {"status": "ok", "service": "coordinator-a2a"}
 
     with TestClient(create_flight_a2a_app()) as client:
         resp = client.get("/.well-known/agent-card.json")
         assert resp.status_code == 200
         assert resp.json()["name"] == "flight_ticket_agent"
+        health = client.get("/health")
+        assert health.status_code == 200
+        assert health.json() == {"status": "ok", "service": "flight-a2a"}
 
 
 def test_fastapi_app_mounts_a2a_and_keeps_health() -> None:
-    """FastAPI app serves both /health and A2A /.well-known/agent-card.json."""
+    """FastAPI app serves API health plus coordinator and specialist A2A cards."""
     from carrer_agent.api.app import create_app
 
     with TestClient(create_app()) as client:
@@ -80,3 +89,21 @@ def test_fastapi_app_mounts_a2a_and_keeps_health() -> None:
         card_resp = client.get("/.well-known/agent-card.json")
         assert card_resp.status_code == 200
         assert card_resp.json()["name"] == "safemigrate_checker"
+
+        agency = client.get("/a2a/agency/.well-known/agent-card.json")
+        assert agency.status_code == 200
+        agency_card = agency.json()
+        assert agency_card["name"] == "agency_vacancy_agent"
+        assert agency_card["supportedInterfaces"][0]["url"].endswith("/a2a/agency")
+        agency_health = client.get("/a2a/agency/health")
+        assert agency_health.status_code == 200
+        assert agency_health.json() == {"status": "ok", "service": "agency-a2a"}
+
+        flight = client.get("/a2a/flight/.well-known/agent-card.json")
+        assert flight.status_code == 200
+        flight_card = flight.json()
+        assert flight_card["name"] == "flight_ticket_agent"
+        assert flight_card["supportedInterfaces"][0]["url"].endswith("/a2a/flight")
+        flight_health = client.get("/a2a/flight/health")
+        assert flight_health.status_code == 200
+        assert flight_health.json() == {"status": "ok", "service": "flight-a2a"}
