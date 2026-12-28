@@ -54,10 +54,16 @@ def mounted_a2a_url(path: str = "") -> str:
     return f"{origin}{suffix}" if suffix else origin
 
 
+def _is_loopback_url(url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower()
+    return host in {"localhost", "127.0.0.1", "0.0.0.0"}
+
+
 def reported_a2a_url(role: str, configured: str, standalone_default: str) -> str:
     """Prefer an explicit URL, otherwise the API-mounted public A2A URL."""
-    if configured:
-        return configured.rstrip("/")
+    configured = configured.rstrip("/")
+    if configured and not (public_api_origin() and _is_loopback_url(configured)):
+        return configured
     if public_api_origin() or os.getenv("SAFEMIGRATE_MOUNT_SPECIALIST_A2A", "true").strip().lower() not in (
         "0",
         "false",

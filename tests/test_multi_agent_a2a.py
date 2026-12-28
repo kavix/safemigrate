@@ -107,3 +107,27 @@ def test_fastapi_app_mounts_a2a_and_keeps_health() -> None:
         flight_health = client.get("/a2a/flight/health")
         assert flight_health.status_code == 200
         assert flight_health.json() == {"status": "ok", "service": "flight-a2a"}
+
+
+def test_reported_a2a_url_ignores_loopback_when_railway_domain_is_set(
+    monkeypatch,
+) -> None:
+    """Production identity status should advertise the public API A2A URLs."""
+    from carrer_agent.a2a_server import reported_a2a_url
+
+    monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", "caring-consideration-production-16f7c195.up.railway.app")
+    monkeypatch.delenv("SAFEMIGRATE_PUBLIC_API_URL", raising=False)
+    monkeypatch.delenv("SAFEMIGRATE_A2A_PUBLIC_HOST", raising=False)
+
+    public = "https://caring-consideration-production-16f7c195.up.railway.app"
+    assert reported_a2a_url("coordinator", "http://localhost:8002", "http://localhost:8002") == public
+    assert (
+        reported_a2a_url("agency", "http://localhost:8001", "http://localhost:8001")
+        == f"{public}/a2a/agency"
+    )
+    assert (
+        reported_a2a_url("flight", "", "http://localhost:8003")
+        == f"{public}/a2a/flight"
+    )
+    dedicated = "https://agency-a2a.up.railway.app"
+    assert reported_a2a_url("agency", dedicated, "http://localhost:8001") == dedicated
