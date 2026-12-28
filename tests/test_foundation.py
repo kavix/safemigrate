@@ -16,3 +16,5 @@ def test_seed_repository_loads_data() -> None:
     assert len(repo.list_fee_limits()) >= 4
     assert len(repo.list_contract_rules("UAE")) >= 1
     assert len(repo.list_contacts()) >= 3
+    assert len(repo.list_flight_routes()) >= 8
+    assert any(route.destination_airport == "DXB" for route in repo.list_flight_routes())

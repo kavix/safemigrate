@@ -8,6 +8,7 @@ from carrer_agent.models.schemas import (
     AgencyRecord,
     CountryContractRule,
     FeeLimitRecord,
+    FlightRouteRecord,
     JobOrderRecord,
     OfficialContact,
 )
@@ -35,6 +36,10 @@ class SafeMigrateRepository(ABC):
     @abstractmethod
     def list_fee_limits(self) -> list[FeeLimitRecord]:
         """Return published maximum recruitment fees."""
+
+    @abstractmethod
+    def list_flight_routes(self) -> list[FlightRouteRecord]:
+        """Return known CMB flight routes used for ticket verification."""
 
     @abstractmethod
     def list_contract_rules(self, country: Optional[str] = None) -> list[CountryContractRule]:

@@ -18,7 +18,11 @@ from carrer_agent.api.schemas import (
     FullCheckRequest,
     HealthResponse,
 )
-from carrer_agent.api.security import SecurityHeadersMiddleware, SlidingWindowRateLimiter
+from carrer_agent.api.security import (
+    SecurityHeadersMiddleware,
+    SlidingWindowRateLimiter,
+    ThunderIDA2AMiddleware,
+)
 from carrer_agent.repositories import SafeMigrateRepository, get_repository
 
 __all__ = [
@@ -79,6 +83,11 @@ def create_app(
         lifespan=a2a_lifespan,
     )
     app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(
+        ThunderIDA2AMiddleware,
+        audience=os.getenv("THUNDERID_API_AUDIENCE", "http://localhost:8000"),
+        required_scopes=["agent:access"],
+    )
     # Registered last so CORS is the outermost middleware and its headers are
     # present even on responses produced by the security middleware.
     app.add_middleware(

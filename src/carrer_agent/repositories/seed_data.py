@@ -11,6 +11,7 @@ from carrer_agent.models.schemas import (
     AgencyRecord,
     CountryContractRule,
     FeeLimitRecord,
+    FlightRouteRecord,
     JobOrderRecord,
     OfficialContact,
 )
@@ -18,6 +19,8 @@ from carrer_agent.models.schemas import (
 SLBFE_AGENCY_SOURCE = "https://www.slbfe.lk/licensed-recruitment-agencies-in-sri-lanka"
 SLBFE_CHARTER_SOURCE = "https://www.slbfe.lk/citizen-charter-of-the-slbfe/"
 SLBFE_COMPLAINT_SOURCE = "https://www.slbfe.lk/complaint-management/"
+CMB_AIRPORT_SOURCE = "https://www.airport.lk/"
+FLIGHT_ROUTE_UPDATED = date(2026, 11, 20)
 
 SEED_AGENCIES: list[AgencyRecord] = [
     AgencyRecord(
@@ -146,6 +149,117 @@ SEED_JOB_ORDERS: list[JobOrderRecord] = [
         approved_on=date(2026, 10, 1),
         source_url=SLBFE_AGENCY_SOURCE,
         last_updated=date(2026, 11, 20),
+    ),
+]
+
+SEED_FLIGHT_ROUTES: list[FlightRouteRecord] = [
+    FlightRouteRecord(
+        id="rt-cmb-dxb",
+        origin_airport="CMB",
+        destination_airport="DXB",
+        destination_country="UAE",
+        airline="SriLankan Airlines / Emirates",
+        source_url=CMB_AIRPORT_SOURCE,
+        last_updated=FLIGHT_ROUTE_UPDATED,
+    ),
+    FlightRouteRecord(
+        id="rt-cmb-auh",
+        origin_airport="CMB",
+        destination_airport="AUH",
+        destination_country="UAE",
+        airline="Etihad Airways",
+        source_url=CMB_AIRPORT_SOURCE,
+        last_updated=FLIGHT_ROUTE_UPDATED,
+    ),
+    FlightRouteRecord(
+        id="rt-cmb-shj",
+        origin_airport="CMB",
+        destination_airport="SHJ",
+        destination_country="UAE",
+        airline="Air Arabia",
+        source_url=CMB_AIRPORT_SOURCE,
+        last_updated=FLIGHT_ROUTE_UPDATED,
+    ),
+    FlightRouteRecord(
+        id="rt-cmb-doh",
+        origin_airport="CMB",
+        destination_airport="DOH",
+        destination_country="Qatar",
+        airline="Qatar Airways",
+        source_url=CMB_AIRPORT_SOURCE,
+        last_updated=FLIGHT_ROUTE_UPDATED,
+    ),
+    FlightRouteRecord(
+        id="rt-cmb-ruh",
+        origin_airport="CMB",
+        destination_airport="RUH",
+        destination_country="Saudi Arabia",
+        airline="Saudia",
+        source_url=CMB_AIRPORT_SOURCE,
+        last_updated=FLIGHT_ROUTE_UPDATED,
+    ),
+    FlightRouteRecord(
+        id="rt-cmb-jed",
+        origin_airport="CMB",
+        destination_airport="JED",
+        destination_country="Saudi Arabia",
+        airline="Saudia / SriLankan Airlines",
+        source_url=CMB_AIRPORT_SOURCE,
+        last_updated=FLIGHT_ROUTE_UPDATED,
+    ),
+    FlightRouteRecord(
+        id="rt-cmb-kwi",
+        origin_airport="CMB",
+        destination_airport="KWI",
+        destination_country="Kuwait",
+        airline="Kuwait Airways",
+        source_url=CMB_AIRPORT_SOURCE,
+        last_updated=FLIGHT_ROUTE_UPDATED,
+    ),
+    FlightRouteRecord(
+        id="rt-cmb-mct",
+        origin_airport="CMB",
+        destination_airport="MCT",
+        destination_country="Oman",
+        airline="Oman Air",
+        source_url=CMB_AIRPORT_SOURCE,
+        last_updated=FLIGHT_ROUTE_UPDATED,
+    ),
+    FlightRouteRecord(
+        id="rt-cmb-kul",
+        origin_airport="CMB",
+        destination_airport="KUL",
+        destination_country="Malaysia",
+        airline="AirAsia / Malaysia Airlines",
+        source_url=CMB_AIRPORT_SOURCE,
+        last_updated=FLIGHT_ROUTE_UPDATED,
+    ),
+    FlightRouteRecord(
+        id="rt-cmb-sin",
+        origin_airport="CMB",
+        destination_airport="SIN",
+        destination_country="Singapore",
+        airline="Singapore Airlines",
+        source_url=CMB_AIRPORT_SOURCE,
+        last_updated=FLIGHT_ROUTE_UPDATED,
+    ),
+    FlightRouteRecord(
+        id="rt-cmb-icn",
+        origin_airport="CMB",
+        destination_airport="ICN",
+        destination_country="South Korea",
+        airline="Korean Air",
+        source_url=CMB_AIRPORT_SOURCE,
+        last_updated=FLIGHT_ROUTE_UPDATED,
+    ),
+    FlightRouteRecord(
+        id="rt-cmb-nrt",
+        origin_airport="CMB",
+        destination_airport="NRT",
+        destination_country="Japan",
+        airline="SriLankan Airlines",
+        source_url=CMB_AIRPORT_SOURCE,
+        last_updated=FLIGHT_ROUTE_UPDATED,
     ),
 ]
 

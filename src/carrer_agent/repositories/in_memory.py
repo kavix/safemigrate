@@ -7,6 +7,7 @@ from carrer_agent.models.schemas import (
     AgencyRecord,
     CountryContractRule,
     FeeLimitRecord,
+    FlightRouteRecord,
     JobOrderRecord,
     OfficialContact,
 )
@@ -16,6 +17,7 @@ from carrer_agent.repositories.seed_data import (
     SEED_CONTACTS,
     SEED_CONTRACT_RULES,
     SEED_FEE_LIMITS,
+    SEED_FLIGHT_ROUTES,
     SEED_JOB_ORDERS,
     SEED_OWNER_EVENTS,
 )
@@ -30,6 +32,7 @@ class InMemorySafeMigrateRepository(SafeMigrateRepository):
         owner_events: Optional[list[AgencyOwnerEvent]] = None,
         job_orders: Optional[list[JobOrderRecord]] = None,
         fee_limits: Optional[list[FeeLimitRecord]] = None,
+        flight_routes: Optional[list[FlightRouteRecord]] = None,
         contract_rules: Optional[list[CountryContractRule]] = None,
         contacts: Optional[list[OfficialContact]] = None,
     ) -> None:
@@ -39,6 +42,9 @@ class InMemorySafeMigrateRepository(SafeMigrateRepository):
         )
         self._job_orders = job_orders if job_orders is not None else list(SEED_JOB_ORDERS)
         self._fee_limits = fee_limits if fee_limits is not None else list(SEED_FEE_LIMITS)
+        self._flight_routes = (
+            flight_routes if flight_routes is not None else list(SEED_FLIGHT_ROUTES)
+        )
         self._contract_rules = (
             contract_rules if contract_rules is not None else list(SEED_CONTRACT_RULES)
         )
@@ -61,6 +67,9 @@ class InMemorySafeMigrateRepository(SafeMigrateRepository):
 
     def list_fee_limits(self) -> list[FeeLimitRecord]:
         return list(self._fee_limits)
+
+    def list_flight_routes(self) -> list[FlightRouteRecord]:
+        return list(self._flight_routes)
 
     def list_contract_rules(self, country: Optional[str] = None) -> list[CountryContractRule]:
         if country is None:

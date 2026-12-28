@@ -25,6 +25,7 @@ def test_openapi_includes_typed_check_responses(tmp_path: Path) -> None:
     ]
     assert paths["/check/fee"]["post"]["responses"]["200"]["content"]["application/json"]["schema"]
     assert paths["/check/full"]["post"]["responses"]["200"]["content"]["application/json"]["schema"]
+    assert paths["/check/flight"]["post"]["responses"]["200"]["content"]["application/json"]["schema"]
     assert paths["/feedback"]["post"]["responses"]["200"]["content"]["application/json"]["schema"]
     assert paths["/agent/chat"]["post"]["responses"]["200"]["content"]["application/json"]["schema"]
 

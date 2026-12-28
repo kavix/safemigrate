@@ -5,10 +5,12 @@ import hmac
 import os
 import time
 from collections import defaultdict, deque
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
-from fastapi import Header, HTTPException, Request, Response, status
+from fastapi import Depends, Header, HTTPException, Request, Response, status
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import JSONResponse
+from starlette.types import ASGIApp
 
 
 def _extract_token(x_api_key: Optional[str], authorization: Optional[str]) -> str:
@@ -98,3 +100,91 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         if request.url.path.startswith(("/check/", "/admin/")):
             response.headers.setdefault("Cache-Control", "no-store")
         return response
+
+
+def _unauthorized(detail: str = "Invalid or missing ThunderID access token.") -> HTTPException:
+    return HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=detail)
+
+
+def require_thunderid_token(audience: str, required_scopes: list[str]) -> Callable[..., None]:
+    """FastAPI dependency that verifies a ThunderID bearer token when enabled."""
+
+    def dependency(
+        authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    ) -> None:
+        from carrer_agent.identity.thunderid import thunderid_enabled, verify_access_token
+
+        if not thunderid_enabled():
+            return
+        token = _extract_token(None, authorization)
+        if not token:
+            raise _unauthorized()
+        try:
+            verify_access_token(token, audience=audience, required_scopes=required_scopes)
+        except Exception as exc:  # noqa: BLE001 — fail closed on any verification error
+            raise _unauthorized() from exc
+
+    return dependency
+
+
+def api_audience() -> str:
+    return os.getenv("THUNDERID_API_AUDIENCE", "http://localhost:8000")
+
+
+def require_verify_read() -> Callable[..., None]:
+    return require_thunderid_token(api_audience(), ["verify:read"])
+
+
+def require_agent_access() -> Callable[..., None]:
+    return require_thunderid_token(api_audience(), ["agent:access"])
+
+
+class ThunderIDA2AMiddleware(BaseHTTPMiddleware):
+    """Require ThunderID bearer tokens on A2A task calls; leave agent cards public."""
+
+    def __init__(
+        self,
+        app: ASGIApp,
+        audience: str,
+        required_scopes: list[str],
+    ) -> None:
+        super().__init__(app)
+        self.audience = audience
+        self.required_scopes = required_scopes
+
+    async def dispatch(self, request: Request, call_next: Callable) -> Response:
+        from carrer_agent.identity.thunderid import thunderid_enabled, verify_access_token
+
+        if not thunderid_enabled():
+            return await call_next(request)
+        path = request.url.path
+        if request.method in ("GET", "HEAD", "OPTIONS") and (
+            path.startswith("/.well-known/") or path in ("/health",)
+        ):
+            return await call_next(request)
+        if request.method == "POST" and path in ("/", ""):
+            token = _extract_token(None, request.headers.get("authorization"))
+            if not token:
+                return JSONResponse({"detail": "Invalid or missing ThunderID access token."}, status_code=401)
+            try:
+                verify_access_token(
+                    token, audience=self.audience, required_scopes=self.required_scopes
+                )
+            except Exception:  # noqa: BLE001
+                return JSONResponse({"detail": "Invalid or missing ThunderID access token."}, status_code=401)
+        return await call_next(request)
+
+
+def wrap_a2a_with_thunderid(app: Any, audience: str, required_scopes: list[str]) -> Any:
+    """Attach ThunderID A2A middleware to a Starlette A2A application."""
+    app.add_middleware(
+        ThunderIDA2AMiddleware,
+        audience=audience,
+        required_scopes=required_scopes,
+    )
+    return app
+
+
+# Imported by type checkers / callers that need FastAPI Depends wiring.
+RequireVerifyRead = Depends(require_verify_read())
+RequireAgentAccess = Depends(require_agent_access())

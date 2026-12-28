@@ -11,6 +11,8 @@ from carrer_agent.tools.adk_tools import (
     find_contact_tool,
     lookup_agency_tool,
     lookup_vacancy_tool,
+    parse_ticket_facts_tool,
+    verify_flight_ticket_tool,
 )
 
 __all__ = [
@@ -24,4 +26,6 @@ __all__ = [
     "find_contact_tool",
     "lookup_agency_tool",
     "lookup_vacancy_tool",
+    "parse_ticket_facts_tool",
+    "verify_flight_ticket_tool",
 ]

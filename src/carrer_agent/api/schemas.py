@@ -10,6 +10,7 @@ from carrer_agent.models.schemas import (
     ContractExtractionResult,
     EmergencyCheckResult,
     FeeCheckResult,
+    FlightCheckResult,
     HandoffSummary,
     OfficialContact,
     RiskVerdict,
@@ -32,6 +33,15 @@ class FeeCheckRequest(BaseModel):
     language: str = "en"
 
 
+class FlightCheckRequest(BaseModel):
+    ticket_text: str
+    country: Optional[str] = None
+    return_ticket_promised: Optional[bool] = None
+    ticket_fee_lkr: Optional[float] = None
+    channel: str = "api"
+    language: str = "en"
+
+
 class FullCheckRequest(BaseModel):
     message_text: str = ""
     agency_name: Optional[str] = None
@@ -41,6 +51,9 @@ class FullCheckRequest(BaseModel):
     employer: Optional[str] = None
     fee_lkr: Optional[float] = None
     contract: Optional[ContractExtractionResult] = None
+    ticket_text: Optional[str] = None
+    return_ticket_promised: Optional[bool] = None
+    ticket_fee_lkr: Optional[float] = None
     channel: str = "web"
     language: str = "en"
 
@@ -71,6 +84,12 @@ class AgencyCheckResponse(BaseModel):
 class FeeCheckResponse(BaseModel):
     check_id: int
     fee: FeeCheckResult
+    verdict: RiskVerdict
+
+
+class FlightCheckResponse(BaseModel):
+    check_id: int
+    flight: FlightCheckResult
     verdict: RiskVerdict
 
 
