@@ -16,7 +16,8 @@ This document explains every component in SafeMigrate, how they connect at runti
 | **Telegram A2A Bot** | `carrer_agent.telegram_bot:cli_main` (`safemigrate-telegram`) | Long-polling | `httpx`, `a2a-sdk`, `python-dotenv` | Worker-facing Telegram bot acting as an A2A client with per-chat `context_id`, URL scheme normalization, and raw-dict response formatting |
 | **ADK Dev UI** | `uv run adk web src/carrer_agent` | `:8000` (Dev only) | `google-adk` | Local interactive agent inspector & trace viewer |
 | **Coordinator & Specialists** | `carrer_agent.agents.coordinator`, `specialists` | In-process or Remote A2A | `google-adk`, `litellm` | `safemigrate_checker` orchestrating 6 specialist agents |
-| **Model Router** | `carrer_agent.model_router` | In-process | `google-adk`, `litellm`, `python-dotenv` | Primary selection (Gemini / Groq / Mistral) + 429/quota fallback |
+| **Model Router** | `carrer_agent.model_router` | In-process | `google-adk`, `litellm`, `python-dotenv` | Primary selection (Gemini / Grok / Groq / Mistral) + 429/quota fallback |
+| **Local ML Train/Serve** | `carrer_agent.ml.train`, `carrer_agent.ml.serve` | CLI + in-process | stdlib TF-IDF + logistic regression | Trains advisory classifiers and guidance embeddings; serves `/ml/status` and `/ml/classify` |
 | **SLBFE Ingestion Pipeline** | `carrer_agent.ingestion.pipeline:cli_main` (`safemigrate-ingest`) | CLI / `/admin/ingest` | `httpx`, `beautifulsoup4`, `pydantic` | Scrapes SLBFE valid agencies, suspended/cancelled agencies, and active job orders |
 | **In-Memory Cache** | `carrer_agent.cache.redis_cache` | In-process | stdlib (`json`, `time`) | TTL cache for fetched SLBFE HTML pages during ingestion |
 | **SQL Repository** | `carrer_agent.repositories.sql_repository` | SQLite / Postgres | `sqlalchemy`, `psycopg[binary]` | Persists agencies, job orders, fee limits, contract rules, contacts, anonymized checks, and feedback |
@@ -62,12 +63,12 @@ The modular routers in [`src/carrer_agent/api/routers/`](../src/carrer_agent/api
 
 ### C. Security Controls (`api/security.py`)
 
-- **Admin Auth (`require_admin_key`)**: `/admin/stats` and `/admin/ingest` require `X-API-Key` or `Authorization: Bearer <SAFEMIGRATE_ADMIN_KEY>` when set, and fail closed (`503`) if `SAFEMIGRATE_ENV=production` without a key.
+- **Admin Auth (`require_admin_key`)**: `/admin/stats`, `/admin/evals`, `/admin/ingest`, and `/admin/ml/train` require `X-API-Key` or `Authorization: Bearer <SAFEMIGRATE_ADMIN_KEY>` when set, and fail closed (`503`) if `SAFEMIGRATE_ENV=production` without a key.
 - **Rate Limiting (`SlidingWindowRateLimiter`)**: Limits `POST /agent/chat` per client IP (`SAFEMIGRATE_RATE_LIMIT_PER_MIN`, default `30`).
 - **WhatsApp Signature (`verify_whatsapp_signature`)**: Validates Meta `X-Hub-Signature-256` when `WHATSAPP_APP_SECRET` is configured.
 - **Security Headers (`SecurityHeadersMiddleware`)**: Sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store` on `/check/*` and `/admin/*`.
 - **CORS (`CORSMiddleware`)**: Allows browser clients (`safemigrate-ui`, WebMCP tools) from `SAFEMIGRATE_CORS_ORIGINS` for `GET`/`POST`/`OPTIONS` with `Content-Type`, `X-API-Key`, and `Authorization`. Unset defaults to local dev origins; production allows `https://kavix.github.io`.
-- **ThunderID (`require_thunderid_token`, `ThunderIDA2AMiddleware`)**: When `THUNDERID_ENABLED=true`, verification endpoints require `verify:read`, `/agent/chat` and A2A `POST /` require the matching agent scope, and AgentCard `GET /.well-known/agent-card.json` stays readable. `/health` stays public.
+- **ThunderID (`require_thunderid_token`, `ThunderIDA2AMiddleware`)**: When `THUNDERID_ENABLED=true`, verification endpoints and `POST /ml/classify` require `verify:read`, `/agent/chat` and A2A `POST /` require the matching agent scope, and AgentCard `GET /.well-known/agent-card.json` stays readable. `/health`, `/ml/status`, `/identity/status`, and `/identity/agents` stay public.
 
 ---
 
@@ -90,7 +91,7 @@ Every ADK tool exposed to the specialist agents lives in [`src/carrer_agent/tool
 
 | ADK Tool | Specialist Agent Owner | Underlying Python Implementation | Repository / DB Tables Accessed | Dependencies Used During Tool Call |
 |---|---|---|---|---|
-| `check_emergency_signal_tool` | `safety_triage_agent` | `tools/safety.py::detect_emergency_signal`<br>`tools/jev_decisions.py::jev_triage_message` | None | `typesafe-sdk` (optional, when `TYPESAFE_API_KEY` is set), `pydantic`, stdlib (`re`, `os`) |
+| `check_emergency_signal_tool` | `safety_triage_agent` | `tools/safety.py::detect_emergency_signal`<br>`tools/ml_signals.py::detect_emergency_with_ml`<br>`tools/jev_decisions.py::jev_triage_message` | None | local TF-IDF classifier, `typesafe-sdk` (optional, when `TYPESAFE_API_KEY` is set), `pydantic`, stdlib (`re`, `os`) |
 | `find_contact_tool` | `safety_triage_agent`, `risk_report_agent` | `tools/safety.py::find_contact` | `official_contacts` | `sqlalchemy` (via `SqlSafeMigrateRepository`), `pydantic` |
 | `lookup_agency_tool` | `agency_vacancy_agent` | `tools/agency.py::lookup_agency` | `agencies` | `rapidfuzz` (`fuzz.WRatio` for fuzzy/alias matching), `sqlalchemy`, `pydantic`, stdlib (`re`) |
 | `check_license_validity_tool` | `agency_vacancy_agent` | `tools/agency.py::check_license_validity` | `agencies` | `sqlalchemy`, `pydantic`, stdlib (`datetime`) |
@@ -98,7 +99,7 @@ Every ADK tool exposed to the specialist agents lives in [`src/carrer_agent/tool
 | `check_fee_tool` | `agency_vacancy_agent` | `tools/vacancy_fee.py::check_fee` | `fee_limits` | `sqlalchemy`, `pydantic`, stdlib (`datetime`) |
 | `parse_ticket_facts_tool` | `flight_ticket_agent` | `tools/flight.py::parse_ticket_facts` | None | `pydantic`, stdlib (`re`) |
 | `verify_flight_ticket_tool` | `flight_ticket_agent` | `tools/flight.py::verify_flight_ticket` | `flight_routes` | `sqlalchemy`, `pydantic`, stdlib (`re`) |
-| `detect_scam_patterns_tool` | `contract_forensics_agent` | `tools/vacancy_fee.py::detect_scam_patterns`<br>`tools/jev_decisions.py::jev_screen_scam_signals` | None | `typesafe-sdk` (optional semantic scam/injection gating), `pydantic`, stdlib (`re`) |
+| `detect_scam_patterns_tool` | `contract_forensics_agent` | `tools/vacancy_fee.py::detect_scam_patterns`<br>`tools/ml_signals.py::ml_scam_findings`<br>`tools/jev_decisions.py::jev_screen_scam_signals` | None | local TF-IDF classifier, `typesafe-sdk` (optional semantic scam/injection gating), `pydantic`, stdlib (`re`) |
 | `check_contract_terms_tool` | `contract_forensics_agent` | `tools/contract.py::apply_contract_rules` | `country_contract_rules` | `sqlalchemy`, `pydantic` |
 | `cross_validate_findings_tool` | `cross_validator_agent` | `tools/vacancy_fee.py::lookup_vacancy`<br>`tools/contract.py::cross_check_consistency` | `job_orders` | `rapidfuzz`, `sqlalchemy`, `pydantic` |
 | `calculate_risk_score_tool` | `risk_report_agent` | `tools/scoring.py::calculate_risk_score` | None | `pydantic` (pure deterministic Python scoring) |
@@ -109,7 +110,9 @@ Every ADK tool exposed to the specialist agents lives in [`src/carrer_agent/tool
 | Utility | Module | Purpose | Dependencies Used |
 |---|---|---|---|
 | `preprocess_image` | `tools/preprocessing.py` | Resizes uploaded ad/contract images and strips EXIF metadata (privacy) before LLM vision | `pillow` (`PIL.Image`, `PIL.ImageOps`) |
-| `select_primary_model` / `fallback_on_model_error` | `model_router.py` | Selects Gemini (native ADK) or Groq/Mistral (`LiteLlm`), rotates on 429/quota errors | `google-adk`, `litellm`, `python-dotenv` |
+| `select_primary_model` / `fallback_on_model_error` | `model_router.py` | Selects Gemini (native ADK) or Grok/Groq/Mistral (`LiteLlm`), rotates on 429/quota errors | `google-adk`, `litellm`, `python-dotenv` |
+| `train_models` / `classify_*` / `embed_guidance_text` | `ml/train.py`, `ml/serve.py` | Trains and serves local advisory classifiers and TF-IDF retrieval embeddings | stdlib (`json`, `hashlib`, `math`) |
+| `retrieve_guidance` | `tools/rag.py` | Retrieves official guidance with trained TF-IDF embeddings, optional pgvector | local TF-IDF encoder, `psycopg` |
 | `ingest_slbfe_all` | `ingestion/pipeline.py` | Scrapes and upserts SLBFE agencies & job orders | `httpx`, `beautifulsoup4`, `sqlalchemy`, `pydantic` |
 
 ---
@@ -135,7 +138,9 @@ Defined in [`src/carrer_agent/repositories/db_models.py`](../src/carrer_agent/re
 |---|---|---|
 | `GOOGLE_API_KEY` | — | Gemini via Google ADK |
 | `SAFEMIGRATE_MODEL` | `gemini-2.5-flash` | `model_router.py` |
+| `XAI_API_KEY` / `SAFEMIGRATE_XAI_MODEL` | — / `xai/grok-4.7` | Optional Grok via `LiteLlm`; prefer with `SAFEMIGRATE_PROVIDER=xai` |
 | `GROQ_API_KEY` / `MISTRAL_API_KEY` | — | Optional free-tier fallback via `LiteLlm` |
+| `SAFEMIGRATE_MODEL_DIR` | `.safemigrate/models` | Trained local classifier and retrieval artifacts |
 | `TYPESAFE_API_KEY` | — | Optional Jev System-1 emergency/scam screening |
 | `SAFEMIGRATE_DATABASE_URL` | `sqlite:///./safemigrate.db` | `SqlSafeMigrateRepository` (`sqlite:///` or `postgresql+psycopg://`) |
 | `SAFEMIGRATE_USE_REMOTE_A2A` | `false` | `coordinator.py` (`RemoteA2aAgent` to `SAFEMIGRATE_AGENCY_A2A_URL`) |

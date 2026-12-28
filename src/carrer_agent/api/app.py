@@ -12,7 +12,9 @@ from carrer_agent.api.routers.checks import create_checks_router
 from carrer_agent.api.routers.flights import create_flights_router
 from carrer_agent.api.routers.guidance import create_guidance_router
 from carrer_agent.api.routers.identity import create_identity_router
+from carrer_agent.api.routers.ml import create_ml_router
 from carrer_agent.api.routers.webhooks import create_webhooks_router
+from carrer_agent.persistence import configure_persistence
 from carrer_agent.tools.rag import try_enable_pgvector
 from carrer_agent.api.schemas import (
     AgencyCheckRequest,
@@ -104,6 +106,7 @@ def create_app(
     )
 
     repo = repository or get_repository()
+    configure_persistence()
     try_enable_pgvector()
 
     @app.get("/health", response_model=HealthResponse)
@@ -114,6 +117,7 @@ def create_app(
     app.include_router(create_checks_router(repo))
     app.include_router(create_flights_router())
     app.include_router(create_guidance_router())
+    app.include_router(create_ml_router())
     app.include_router(create_admin_router(repo))
     app.include_router(create_agent_router(rate_limiter=rate_limiter))
     app.include_router(create_webhooks_router(repo))

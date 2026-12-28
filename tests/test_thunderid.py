@@ -108,6 +108,8 @@ def test_protected_endpoints_reject_missing_and_invalid_tokens(
     assert invalid.status_code == 401
     chat = client.post("/agent/chat", json={"message": "Check this agency"})
     assert chat.status_code == 401
+    traces = client.get("/agent/traces/missing-session")
+    assert traces.status_code == 401
     feedback = client.post("/feedback", json={"check_id": 1, "helpful": True})
     assert feedback.status_code == 401
     search = client.post(
@@ -117,6 +119,9 @@ def test_protected_endpoints_reject_missing_and_invalid_tokens(
     assert search.status_code == 401
     guidance = client.post("/guidance/search", json={"query": "agency license"})
     assert guidance.status_code == 401
+    classified = client.post("/ml/classify", json={"text": "check this agency"})
+    assert classified.status_code == 401
+    assert client.get("/ml/status").status_code == 200
     assert client.get("/identity/status").status_code == 200
     monkeypatch.setattr("carrer_agent.identity.thunderid._probe_a2a", lambda _url: (True, True))
     monkeypatch.setattr("carrer_agent.identity.thunderid._probe_api", lambda: (True, True))

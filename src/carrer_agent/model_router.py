@@ -34,6 +34,10 @@ def get_fallback_candidates(exclude_model: Optional[str] = None) -> list[str]:
     """Build ordered fallback model list across configured free-tier providers."""
     candidates: list[str] = []
 
+    xai_key = os.getenv("XAI_API_KEY", "").strip()
+    if xai_key and xai_key != "your-xai-api-key-here":
+        candidates.append(os.getenv("SAFEMIGRATE_XAI_MODEL", "xai/grok-4.7"))
+
     groq_key = os.getenv("GROQ_API_KEY", "").strip()
     if groq_key and groq_key != "your-groq-api-key-here":
         candidates.extend(
@@ -59,12 +63,22 @@ def get_fallback_candidates(exclude_model: Optional[str] = None) -> list[str]:
     return ordered
 
 
+def _configured(env_name: str, placeholder: str) -> bool:
+    value = os.getenv(env_name, "").strip()
+    return bool(value) and value != placeholder
+
+
 def select_primary_model() -> Union[str, LiteLlm]:
-    """Select Gemini by default, or Groq/Mistral via LiteLlm if configured/preferred."""
+    """Select Gemini by default, or Grok/Groq/Mistral via LiteLlm if configured."""
     provider = os.getenv("SAFEMIGRATE_PROVIDER", "").strip().lower()
-    has_google = bool(os.getenv("GOOGLE_API_KEY", "").strip())
-    has_groq = bool(os.getenv("GROQ_API_KEY", "").strip())
-    has_mistral = bool(os.getenv("MISTRAL_API_KEY", "").strip())
+    has_google = _configured("GOOGLE_API_KEY", "your-gemini-api-key-here")
+    has_xai = _configured("XAI_API_KEY", "your-xai-api-key-here")
+    has_groq = _configured("GROQ_API_KEY", "your-groq-api-key-here")
+    has_mistral = _configured("MISTRAL_API_KEY", "your-mistral-api-key-here")
+
+    if provider in {"xai", "grok", "spacexsi"} or (not has_google and has_xai):
+        xai_model = os.getenv("SAFEMIGRATE_XAI_MODEL", "xai/grok-4.7")
+        return LiteLlm(model=xai_model)
 
     if provider == "groq" or (not has_google and has_groq):
         groq_model = os.getenv("SAFEMIGRATE_GROQ_MODEL", "groq/openai/gpt-oss-20b")

@@ -4,6 +4,7 @@ from typing import Annotated, Literal, Optional, Union
 
 from pydantic import BaseModel, Field
 
+from carrer_agent.agents.traces import AgentTraceStep
 from carrer_agent.models.schemas import (
     AgencyLookupResult,
     AgencyRecord,
@@ -14,6 +15,7 @@ from carrer_agent.models.schemas import (
     HandoffSummary,
     OfficialContact,
     RiskVerdict,
+    VerdictLabel,
 )
 
 
@@ -75,6 +77,13 @@ class HealthResponse(BaseModel):
     service: str
 
 
+class WorkerPermissionMap(BaseModel):
+    chat: str = "agent:access"
+    checks: str = "verify:read"
+    booking: str = "verify:read"
+    guidance: str = "verify:read"
+
+
 class IdentityStatusResponse(BaseModel):
     enabled: bool
     reachable: bool
@@ -83,6 +92,7 @@ class IdentityStatusResponse(BaseModel):
     protects_booking: bool
     protects_guidance: bool
     worker_login_required: bool
+    worker_permissions: WorkerPermissionMap = Field(default_factory=WorkerPermissionMap)
 
 
 class IdentityAgentResponse(BaseModel):
@@ -119,6 +129,25 @@ class FlightPayRequest(BaseModel):
 class GuidanceSearchRequest(BaseModel):
     query: str
     limit: int = Field(default=3, ge=1, le=5)
+
+
+class MlClassifyRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+
+
+class MlClassifyResponse(BaseModel):
+    emergency: dict
+    scam: dict
+    disclaimer: str
+
+
+class MlStatusResponse(BaseModel):
+    ready: bool
+    embedding_dim: int
+    trained_at: Optional[str] = None
+    holdout_accuracy: dict[str, float] = Field(default_factory=dict)
+    artifacts: dict[str, bool] = Field(default_factory=dict)
+    disclaimer: str
 
 
 class AgencyCheckResponse(BaseModel):
@@ -166,6 +195,12 @@ class FeedbackResponse(BaseModel):
 class AgentChatResponse(BaseModel):
     session_id: str
     reply: str
+    traces: list[AgentTraceStep] = Field(default_factory=list)
+    specialists: list[str] = Field(default_factory=list)
+    tools: list[str] = Field(default_factory=list)
+    source_urls: list[str] = Field(default_factory=list)
+    verdict: Optional[VerdictLabel] = None
+    emergency: bool = False
 
 
 # Re-export domain records used by OpenAPI consumers.

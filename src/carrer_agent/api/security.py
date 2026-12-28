@@ -97,7 +97,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
-        if request.url.path.startswith(("/check/", "/admin/", "/flights/", "/guidance/", "/identity/")):
+        if request.url.path.startswith(("/check/", "/admin/", "/flights/", "/guidance/", "/identity/", "/ml/")):
             response.headers.setdefault("Cache-Control", "no-store")
         return response
 
@@ -132,6 +132,11 @@ def api_audience() -> str:
 
 
 def require_verify_read() -> Callable[..., None]:
+    return require_thunderid_token(api_audience(), ["verify:read"])
+
+
+def require_booking() -> Callable[..., None]:
+    """Booking uses the worker verify:read permission after ThunderID sign-in."""
     return require_thunderid_token(api_audience(), ["verify:read"])
 
 

@@ -127,6 +127,7 @@ def create_risk_report_agent() -> Agent:
         description="Computes deterministic risk verdicts and writes plain-language Sinhala/Tamil/English reports.",
         instruction=(
             "Pass tool `findings` directly to `calculate_risk_score_tool` and optionally `create_handoff_summary_tool`. "
+            "The verdict must be copied from `calculate_risk_score_tool`. Never invent or reword the four official verdicts. "
             "Never say a job is 'safe'. Always include a non-legal-advice disclaimer and SLBFE 1989."
         ),
         on_model_error_callback=fallback_on_model_error,

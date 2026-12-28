@@ -32,6 +32,10 @@ def test_openapi_includes_typed_check_responses(tmp_path: Path) -> None:
     assert "/identity/agents" in paths
     assert "/flights/search" in paths
     assert "/guidance/search" in paths
+    assert "/ml/status" in paths
+    assert "/ml/classify" in paths
+    assert "/agent/traces/{session_id}" in paths
+    assert "/admin/evals" in paths
 
 
 def test_full_check_emergency_and_verification_shapes(tmp_path: Path) -> None:

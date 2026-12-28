@@ -19,7 +19,8 @@ from carrer_agent.tools.findings import (
     build_license_findings,
     build_vacancy_findings,
 )
-from carrer_agent.tools.safety import detect_emergency_signal, find_contact
+from carrer_agent.tools.ml_signals import detect_emergency_with_ml, ml_scam_findings
+from carrer_agent.tools.safety import find_contact
 from carrer_agent.tools.scoring import calculate_risk_score, create_handoff_summary
 from carrer_agent.tools.flight import verify_flight_ticket
 from carrer_agent.tools.vacancy_fee import (
@@ -91,7 +92,7 @@ def run_flight_check(repo: SafeMigrateRepository, req: FlightCheckRequest) -> di
 def run_full_check(repo: SafeMigrateRepository, req: FullCheckRequest) -> dict[str, Any]:
     """Run emergency triage, agency/vacancy/fee/scam/contract checks, and scoring."""
     lang = req.language if req.language in ("si", "ta", "en") else "en"
-    emergency = detect_emergency_signal(req.message_text, language=lang)
+    emergency = detect_emergency_with_ml(req.message_text, language=lang)
     if emergency.is_emergency:
         contacts = find_contact(
             repo,
@@ -134,7 +135,9 @@ def run_full_check(repo: SafeMigrateRepository, req: FullCheckRequest) -> dict[s
             missing_key_data = True
 
     if req.message_text:
-        findings.extend(detect_scam_patterns(req.message_text))
+        scam_findings = detect_scam_patterns(req.message_text)
+        findings.extend(scam_findings)
+        findings.extend(ml_scam_findings(req.message_text, existing=scam_findings))
 
     if req.contract is not None:
         c_findings, c_missing = apply_contract_rules(repo, req.contract, country=req.country)

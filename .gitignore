@@ -24,3 +24,6 @@ build/
 *.db
 *.sqlite
 *.sqlite3
+
+# Trained local ML artifacts
+.safemigrate/

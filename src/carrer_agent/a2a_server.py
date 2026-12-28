@@ -8,6 +8,8 @@ from google.adk.a2a.utils.agent_to_a2a import to_a2a
 
 from carrer_agent.agents.coordinator import build_coordinator_agent
 from carrer_agent.agents.specialists import create_agency_vacancy_agent, create_flight_ticket_agent
+from carrer_agent.persistence import configure_persistence
+from carrer_agent.tools.rag import try_enable_pgvector
 
 
 def _resolve_a2a_endpoint(default_port: int) -> tuple[str, int, str]:
@@ -49,6 +51,8 @@ def _oauth_security_schemes() -> dict[str, Any] | None:
 @lru_cache(maxsize=1)
 def create_agency_a2a_app() -> Any:
     """Lazily build the standalone A2A server for SLBFE agency & fee checks."""
+    configure_persistence()
+    try_enable_pgvector()
     host, port, proto = _resolve_a2a_endpoint(8001)
     app = to_a2a(
         create_agency_vacancy_agent(),
@@ -70,6 +74,8 @@ def create_agency_a2a_app() -> Any:
 @lru_cache(maxsize=1)
 def create_flight_a2a_app() -> Any:
     """Lazily build the standalone A2A server for flight-ticket verification."""
+    configure_persistence()
+    try_enable_pgvector()
     host, port, proto = _resolve_a2a_endpoint(8003)
     app = to_a2a(
         create_flight_ticket_agent(),
@@ -91,6 +97,8 @@ def create_flight_a2a_app() -> Any:
 @lru_cache(maxsize=1)
 def create_safemigrate_a2a_app() -> Any:
     """Lazily build the full SafeMigrate coordinator A2A server."""
+    configure_persistence()
+    try_enable_pgvector()
     host, port, proto = _resolve_a2a_endpoint(8002)
     app = to_a2a(
         build_coordinator_agent(),

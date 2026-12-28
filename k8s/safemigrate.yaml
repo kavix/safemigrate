@@ -93,6 +93,8 @@ spec:
                 secretKeyRef:
                   name: safemigrate-db
                   key: url
+            - name: SAFEMIGRATE_PGVECTOR
+              value: "true"
           readinessProbe:
             httpGet:
               path: /.well-known/agent-card.json
@@ -138,6 +140,8 @@ spec:
                 secretKeyRef:
                   name: safemigrate-db
                   key: url
+            - name: SAFEMIGRATE_PGVECTOR
+              value: "true"
           readinessProbe:
             httpGet:
               path: /.well-known/agent-card.json
@@ -189,6 +193,8 @@ spec:
               value: http://safemigrate-a2a:8001
             - name: SAFEMIGRATE_FLIGHT_A2A_URL
               value: http://safemigrate-flight-a2a:8003
+            - name: SAFEMIGRATE_PGVECTOR
+              value: "true"
           readinessProbe:
             httpGet:
               path: /.well-known/agent-card.json

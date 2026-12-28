@@ -187,7 +187,13 @@ def identity_status() -> dict[str, Any]:
         "protects_chat": enabled,
         "protects_booking": enabled,
         "protects_guidance": enabled,
-        "worker_login_required": False,
+        "worker_login_required": enabled,
+        "worker_permissions": {
+            "chat": "agent:access",
+            "checks": "verify:read",
+            "booking": "verify:read",
+            "guidance": "verify:read",
+        },
     }
 
 
