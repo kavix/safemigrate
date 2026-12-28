@@ -33,8 +33,13 @@ def thunderid_enabled() -> bool:
 
 
 def thunderid_base_url() -> str:
-    """Return the ThunderID issuer / base URL."""
+    """Return the ThunderID URL used for JWKS and token requests."""
     return os.getenv("THUNDERID_BASE_URL", "https://localhost:8090").rstrip("/")
+
+
+def thunderid_issuer() -> str:
+    """Return the expected ThunderID token issuer."""
+    return os.getenv("THUNDERID_ISSUER", thunderid_base_url()).rstrip("/")
 
 
 def _ssl_verify() -> bool:
@@ -148,7 +153,7 @@ def verify_access_token(
         signing_key.key,
         algorithms=["RS256", "RS512", "PS256", "ES256"],
         audience=audience,
-        issuer=thunderid_base_url(),
+        issuer=thunderid_issuer(),
         options={"require": ["exp", "iat", "iss", "aud", "sub"]},
     )
     scopes = tuple(str(claims.get("scope", "")).split())

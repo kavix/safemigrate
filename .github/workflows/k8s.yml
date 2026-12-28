@@ -1,0 +1,65 @@
+name: Kubernetes
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-kubectl@v4
+      - name: Validate manifests and deploy script
+        run: bash scripts/validate-k8s.sh
+      - name: Build backend image
+        run: docker build -t safemigrate:k8s .
+
+  smoke:
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-kubectl@v4
+      - name: Install kind
+        run: |
+          curl -fsSLo kind https://kind.sigs.k8s.io/dl/v0.27.0/kind-linux-amd64
+          chmod +x kind
+          sudo mv kind /usr/local/bin/kind
+      - name: Build backend image
+        run: docker build -t safemigrate:k8s .
+      - name: Create kind cluster
+        run: kind create cluster --name safemigrate-ci
+      - name: Load backend image
+        run: kind load docker-image safemigrate:k8s --name safemigrate-ci
+      - name: Apply SafeMigrate backend
+        run: |
+          kubectl create namespace safemigrate
+          kubectl -n safemigrate create secret generic safemigrate-db \
+            --from-literal=password=ci-password \
+            --from-literal=url='postgresql+psycopg://safemigrate:ci-password@postgres:5432/safemigrate'
+          kubectl -n safemigrate create secret generic safemigrate-backend \
+            --from-literal=THUNDERID_ENABLED=false \
+            --from-literal=SAFEMIGRATE_ADMIN_KEY=ci-admin-key
+          kubectl -n safemigrate create secret generic safemigrate-ui \
+            --from-literal=THUNDERID_ENABLED=false
+          kubectl apply -f k8s/safemigrate.yaml
+          kubectl -n safemigrate rollout status deploy/postgres --timeout=180s
+          kubectl -n safemigrate rollout status deploy/safemigrate-a2a --timeout=180s
+          kubectl -n safemigrate rollout status deploy/safemigrate-flight-a2a --timeout=180s
+          kubectl -n safemigrate rollout status deploy/safemigrate-coordinator-a2a --timeout=180s
+          kubectl -n safemigrate rollout status deploy/safemigrate-api --timeout=180s
+      - name: Check API and A2A cards
+        run: |
+          kubectl -n safemigrate port-forward svc/safemigrate-api 8000:8000 >/tmp/api-forward.log 2>&1 &
+          kubectl -n safemigrate port-forward svc/safemigrate-a2a 8001:8001 >/tmp/a2a-forward.log 2>&1 &
+          kubectl -n safemigrate port-forward svc/safemigrate-coordinator-a2a 8002:8002 >/tmp/coord-forward.log 2>&1 &
+          kubectl -n safemigrate port-forward svc/safemigrate-flight-a2a 8003:8003 >/tmp/flight-forward.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8000/health && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8000/health | grep -q '"status":"ok"'
+          curl -fsS http://127.0.0.1:8001/.well-known/agent-card.json | grep -q agency
+          curl -fsS http://127.0.0.1:8002/.well-known/agent-card.json | grep -q .
+          curl -fsS http://127.0.0.1:8003/.well-known/agent-card.json | grep -q flight

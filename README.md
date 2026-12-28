@@ -204,6 +204,10 @@ Edit `.env` and add your keys (`GOOGLE_API_KEY`, optional `GROQ_API_KEY` / `MIST
   # or include Telegram bot:
   docker compose --profile telegram up --build
   ```
+- **Local Kubernetes (Docker Desktop):**
+  ```zsh
+  ./scripts/deploy-k8s.sh
+  ```
 - **ThunderID bootstrap (local instance at `https://localhost:8090`):**
   ```zsh
   uv run python scripts/bootstrap_thunderid.py
@@ -213,6 +217,7 @@ Edit `.env` and add your keys (`GOOGLE_API_KEY`, optional `GROQ_API_KEY` / `MIST
 ### 4. Run Tests
 ```zsh
 uv run pytest -v
+bash scripts/validate-k8s.sh
 ```
 
 ---
