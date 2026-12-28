@@ -8,14 +8,18 @@ from fastapi.testclient import TestClient
 from carrer_agent.api.app import create_app
 from carrer_agent.repositories.sql_repository import SqlSafeMigrateRepository
 from carrer_agent.tools.adk_tools import retrieve_official_guidance_tool, search_flights_tool
+from carrer_agent.persistence import configure_persistence, reset_persistence
 from carrer_agent.tools.booking import reset_booking_store, search_flights
 from carrer_agent.tools.rag import retrieve_guidance
 
 
 def _client(tmp_path: Path) -> TestClient:
-    repo = SqlSafeMigrateRepository(database_url=f"sqlite:///{tmp_path / 'booking.db'}")
+    db_url = f"sqlite:///{tmp_path / 'booking.db'}"
+    repo = SqlSafeMigrateRepository(database_url=db_url)
     repo.create_tables()
     repo.seed_if_empty()
+    reset_persistence()
+    configure_persistence(db_url)
     reset_booking_store()
     return TestClient(create_app(repository=repo, mount_a2a=False))
 
@@ -65,7 +69,20 @@ def test_identity_status_is_public(tmp_path: Path) -> None:
     assert status.status_code == 200
     body = status.json()
     assert body["worker_login_required"] is False
+    assert body["worker_permissions"]["chat"] == "agent:access"
+    assert body["worker_permissions"]["checks"] == "verify:read"
+    assert body["worker_permissions"]["booking"] == "verify:read"
     assert "secret" not in str(body).lower()
+
+
+def test_identity_status_requires_worker_login_when_thunderid_enabled(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("THUNDERID_ENABLED", "true")
+    client = _client(tmp_path)
+    body = client.get("/identity/status").json()
+    assert body["worker_login_required"] is True
+    assert body["worker_permissions"]["chat"] == "agent:access"
 
 
 def test_identity_agents_is_public_and_hides_secrets(tmp_path: Path, monkeypatch) -> None:

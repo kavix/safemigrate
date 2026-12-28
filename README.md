@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
 
-**SafeMigrate** is an AI-powered verification assistant built with **Google ADK**, **Gemini / Groq**, and **Jev (TypeSafe System-1)** to help Sri Lankan migrant workers verify foreign employment agencies, job advertisements, recruitment fees, promised flight tickets, and employment contracts before paying money or signing anything.
+**SafeMigrate** is an AI-powered verification assistant built with **Google ADK**, **Gemini / Grok / Groq**, **Jev (TypeSafe System-1)**, and a local **train-and-serve** classifier to help Sri Lankan migrant workers verify foreign employment agencies, job advertisements, recruitment fees, promised flight tickets, and employment contracts before paying money or signing anything.
 
 > **Important Disclaimer:** SafeMigrate provides informational checks grounded in official SLBFE data and fixed Python rules—not legal advice. It **never** declares a job *"safe"*. It reports **"No red flags found"**, **"Check these points"**, **"High risk, do not pay or sign"**, or **"Could not verify"**. For official verification or complaints, call the **SLBFE 24-hour hotline: `1989`**.
 
@@ -14,7 +14,7 @@
 
 > **Detailed Reference:** See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the complete component breakdown, A2A/Telegram workflows, database schema, and a **tool-call linkage & dependency matrix** showing which Python modules, DB tables, and packages each ADK tool uses.
 
-SafeMigrate separates **fast System-1 decisions (Jev)**, **multimodal understanding & translation (Google ADK with Gemini / Groq / Mistral)**, and **facts & scoring (deterministic Python)**.
+SafeMigrate separates **fast System-1 decisions (Jev)**, **local train-and-serve classifiers and TF-IDF retrieval**, **multimodal understanding & translation (Google ADK with Gemini / Grok / Groq / Mistral)**, and **facts & scoring (deterministic Python)**.
 
 ### 1. Request & Verification Flow (UML Sequence Diagram)
 
@@ -121,8 +121,9 @@ classDiagram
 | Layer | Technology |
 | :--- | :--- |
 | **Agent Framework** | Google ADK (`google-adk`), `safemigrate_checker` + 6 specialists |
-| **LLM Routing & Fallback** | Gemini (`google-genai`) + Groq / Mistral rotation via `litellm` |
+| **LLM Routing & Fallback** | Gemini (`google-genai`) + Grok / Groq / Mistral rotation via `litellm` |
 | **System-1 Decision Model** | Jev (`typesafe-sdk`) for fast emergency, intent, language, scam & injection gating |
+| **Local Train-and-Serve ML** | TF-IDF + logistic regression for advisory emergency/scam labels; TF-IDF embeddings for official guidance retrieval |
 | **API, Security, Identity & A2A** | FastAPI (modular routers + `api/security.py`), ThunderID JWKS verification, `a2a-sdk`, `sse-starlette` |
 | **Channels** | Telegram A2A Bot (`safemigrate-telegram`), WhatsApp webhook (`X-Hub-Signature-256`) |
 | **Database & Ingestion** | SQLAlchemy (SQLite / Postgres via `psycopg`), `httpx`, `beautifulsoup4` (live SLBFE) |
@@ -174,7 +175,7 @@ uv sync
 ```zsh
 cp .env.example .env
 ```
-Edit `.env` and add your keys (`GOOGLE_API_KEY`, optional `GROQ_API_KEY` / `MISTRAL_API_KEY` / `TYPESAFE_API_KEY`, `TELEGRAM_BOT_TOKEN`, and `SAFEMIGRATE_ADMIN_KEY` for production).
+Edit `.env` and add your keys (`GOOGLE_API_KEY`, optional `XAI_API_KEY` / `GROQ_API_KEY` / `MISTRAL_API_KEY` / `TYPESAFE_API_KEY`, `TELEGRAM_BOT_TOKEN`, and `SAFEMIGRATE_ADMIN_KEY` for production). Set `SAFEMIGRATE_PROVIDER=xai` to run the ADK agents on Grok.
 
 ### 3. Run Locally
 
@@ -198,21 +199,38 @@ Edit `.env` and add your keys (`GOOGLE_API_KEY`, optional `GROQ_API_KEY` / `MIST
   ```zsh
   uv run safemigrate-ingest --letters A   # or omit --letters for all A–Z
   ```
+- **Train local ML models, then serve them:**
+  ```zsh
+  uv run safemigrate-train
+  # GET  /ml/status
+  # POST /ml/classify  {"text":"..."}
+  ```
+  These models only add advisory findings. Verdicts still come from `calculate_risk_score`.
+- **Local Postgres/pgvector for official-fact retrieval:**
+  ```zsh
+  docker compose up -d postgres
+  ```
 - **Docker Compose (Postgres + A2A + API + optional Telegram profile):**
   ```zsh
   docker compose up --build
   # or include Telegram bot:
   docker compose --profile telegram up --build
   ```
+- **Local Kubernetes (Docker Desktop):**
+  ```zsh
+  ./scripts/deploy-k8s.sh
+  ```
+- **Railway:** the API service deploys from `main` and starts `scripts/railway-start.sh`. Set `SAFEMIGRATE_SERVICE` per service: `api` (default), `agency-a2a`, `flight-a2a`, `coordinator-a2a`, or `telegram`. Each process listens on `$PORT` and answers `/health`. Coordinator A2A is mounted on the API public URL, and agency/flight A2A are mounted at `/a2a/agency` and `/a2a/flight`. Dedicated A2A services can still override `SAFEMIGRATE_AGENCY_A2A_URL`, `SAFEMIGRATE_FLIGHT_A2A_URL`, and `SAFEMIGRATE_A2A_URL`. Set `SAFEMIGRATE_UI_ORIGIN` if the worker UI is hosted on Railway.
 - **ThunderID bootstrap (local instance at `https://localhost:8090`):**
   ```zsh
   uv run python scripts/bootstrap_thunderid.py
   ```
-  This registers SafeMigrate resource servers, roles, and agent clients, then writes issued credentials to `.env`. Keep `.thunderid/` and `.env` out of git. When `THUNDERID_ENABLED=true`, `/check/*`, `/feedback`, `/agent/chat`, `/flights/*`, `/guidance/search`, and A2A task calls require a bearer token. `/health`, `/identity/status`, and `/identity/agents` stay public. `/identity/agents` reports whether SafeMigrate agent credentials are configured and whether A2A cards stay public while task calls require a token. It never returns client IDs or secrets.
+  This registers SafeMigrate resource servers, roles, and agent clients, then writes issued credentials to `.env`. Keep `.thunderid/` and `.env` out of git. When `THUNDERID_ENABLED=true`, `/check/*`, `/feedback`, `/agent/chat`, `/flights/*`, `/guidance/search`, `/ml/classify`, and A2A task calls require a bearer token, and the worker UI requires ThunderID sign-in before chat, checks, or booking. Chat maps to `agent:access`. Checks, booking, and official facts map to `verify:read`. `/health`, `/identity/status`, and `/identity/agents` stay public. `/identity/agents` reports whether SafeMigrate agent credentials are configured and whether A2A cards stay public while task calls require a token. It never returns client IDs or secrets. Chat replies include a privacy-safe trace of the specialist, tool, and source URL. Verdicts still come only from `calculate_risk_score`.
 
 ### 4. Run Tests
 ```zsh
 uv run pytest -v
+bash scripts/validate-k8s.sh
 ```
 
 ---

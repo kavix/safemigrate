@@ -24,7 +24,8 @@ from carrer_agent.tools.jev_decisions import (
     jev_screen_scam_signals,
     jev_triage_message,
 )
-from carrer_agent.tools.safety import detect_emergency_signal, find_contact
+from carrer_agent.tools.ml_signals import detect_emergency_with_ml, ml_scam_findings
+from carrer_agent.tools.safety import find_contact
 from carrer_agent.tools.scoring import calculate_risk_score, create_handoff_summary
 from carrer_agent.tools.booking import (
     confirm_payment,
@@ -83,9 +84,10 @@ def _coerce_finding(item: dict[str, Any]) -> Finding:
 def check_emergency_signal_tool(message_text: str, language: str = "en") -> dict:
     """Check if a worker message indicates an urgent emergency abroad.
 
-    Combines fast deterministic keyword rules with Jev System-1 classification
-    (when TYPESAFE_API_KEY is configured) to catch paraphrased distress, plus
-    intent and language triage. Call this FIRST on every user message.
+    Combines fast deterministic keyword rules, a local trained classifier, and
+    Jev System-1 classification (when TYPESAFE_API_KEY is configured) to catch
+    paraphrased distress, plus intent and language triage. Call this FIRST on
+    every user message.
 
     Args:
         message_text: The worker's message text.
@@ -96,7 +98,7 @@ def check_emergency_signal_tool(message_text: str, language: str = "en") -> dict
         detected_language, and used_jev.
     """
     lang = language if language in ("si", "ta", "en") else "en"
-    keyword_res = detect_emergency_signal(message_text, language=lang)
+    keyword_res = detect_emergency_with_ml(message_text, language=lang)
     jev_res = jev_triage_message(message_text)
 
     is_emergency = keyword_res.is_emergency or jev_res.is_emergency
@@ -109,6 +111,7 @@ def check_emergency_signal_tool(message_text: str, language: str = "en") -> dict
         "intent": jev_res.intent,
         "detected_language": jev_res.language if jev_res.used_jev else lang,
         "used_jev": jev_res.used_jev,
+        "used_ml": any(signal.startswith("ml_emergency:") for signal in keyword_res.matched_signals),
         "emergency_probability": jev_res.emergency_probability,
     }
 
@@ -253,8 +256,9 @@ def verify_flight_ticket_tool(
 def detect_scam_patterns_tool(text: str) -> dict:
     """Scan job ad or chat text for known recruitment scam patterns.
 
-    Combines deterministic regex/keyword rules with Jev System-1 semantic
-    scam and prompt-injection screening (when TYPESAFE_API_KEY is configured).
+    Combines deterministic regex/keyword rules, a local trained classifier, and
+    Jev System-1 semantic scam and prompt-injection screening (when
+    TYPESAFE_API_KEY is configured).
 
     Args:
         text: Raw advertisement or chat text.
@@ -264,11 +268,13 @@ def detect_scam_patterns_tool(text: str) -> dict:
     """
     findings = detect_scam_patterns(text)
     jev_screen = jev_screen_scam_signals(text)
-    combined = [*findings, *jev_screen.findings]
+    ml_findings = ml_scam_findings(text, existing=[*findings, *jev_screen.findings])
+    combined = [*findings, *jev_screen.findings, *ml_findings]
     return {
         "findings": [f.model_dump(mode="json") for f in combined],
         "prompt_injection_detected": jev_screen.prompt_injection_detected,
         "used_jev": jev_screen.used_jev,
+        "used_ml": bool(ml_findings),
     }
 
 

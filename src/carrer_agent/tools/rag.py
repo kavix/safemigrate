@@ -1,15 +1,18 @@
-"""Retrieve official SafeMigrate guidance with local embeddings and optional pgvector."""
+"""Retrieve official SafeMigrate guidance with trained TF-IDF embeddings and optional pgvector."""
 
 from __future__ import annotations
 
-import hashlib
-import math
 import os
-import re
 from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from carrer_agent.ml.serve import (
+    cosine_similarity,
+    embed_guidance_text,
+    hashed_fallback_embedding,
+)
+from carrer_agent.ml.train import EMBEDDING_DIM
 from carrer_agent.repositories.seed_data import (
     CMB_AIRPORT_SOURCE,
     SLBFE_AGENCY_SOURCE,
@@ -17,8 +20,7 @@ from carrer_agent.repositories.seed_data import (
     SLBFE_COMPLAINT_SOURCE,
 )
 
-EMBEDDING_DIM = 64
-_TOKEN_RE = re.compile(r"[a-z0-9]+")
+_LOCAL_BACKEND = "local-tfidf"
 
 
 class GuidanceDocument(BaseModel):
@@ -125,30 +127,34 @@ SEED_GUIDANCE: list[GuidanceDocument] = [
 
 
 def embed_text(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
-    """Build a deterministic hashed bag-of-words embedding for offline retrieval."""
-    vector = [0.0] * dim
-    for token in _TOKEN_RE.findall(text.lower()):
-        digest = hashlib.sha256(token.encode("utf-8")).digest()
-        index = int.from_bytes(digest[:2], "big") % dim
-        vector[index] += 1.0
-    norm = math.sqrt(sum(value * value for value in vector))
-    if norm == 0:
-        return vector
-    return [value / norm for value in vector]
+    """Embed text with the trained retrieval model, falling back to hashed vectors."""
+    try:
+        vector = embed_guidance_text(text)
+        if len(vector) == dim:
+            return vector
+    except Exception:
+        pass
+    return hashed_fallback_embedding(text, dim=dim)
 
 
-def cosine_similarity(left: list[float], right: list[float]) -> float:
+def cosine_similarity_safe(left: list[float], right: list[float]) -> float:
     """Return cosine similarity for two equal-length vectors."""
-    return sum(a * b for a, b in zip(left, right, strict=True))
+    if len(left) != len(right):
+        return 0.0
+    return cosine_similarity(left, right)
+
+
+_ACTIVE_BACKEND = _LOCAL_BACKEND
 
 
 def _pgvector_enabled() -> bool:
     url = os.getenv("SAFEMIGRATE_DATABASE_URL", "")
-    return url.startswith("postgresql") and os.getenv("SAFEMIGRATE_PGVECTOR", "").strip().lower() in {
-        "1",
-        "true",
-        "yes",
-    }
+    flag = os.getenv("SAFEMIGRATE_PGVECTOR", "").strip().lower()
+    if not url.startswith("postgresql"):
+        return False
+    if flag in {"0", "false", "no"}:
+        return False
+    return True
 
 
 def _vector_literal(values: list[float]) -> str:
@@ -187,8 +193,10 @@ def _retrieve_pgvector(query: str, limit: int) -> Optional[list[GuidanceHit]]:
                 backend="pgvector",
             )
             for row in rows
-            if float(row[4] or 0) > 0
+            if float(row[4] or 0) > 0 and str(row[3]).startswith("https://")
         ]
+        global _ACTIVE_BACKEND
+        _ACTIVE_BACKEND = "pgvector"
         return hits
     except Exception:
         return None
@@ -202,10 +210,15 @@ def retrieve_guidance(query: str, limit: int = 3) -> list[GuidanceHit]:
     pg_hits = _retrieve_pgvector(cleaned, limit)
     if pg_hits is not None:
         return pg_hits
+    global _ACTIVE_BACKEND
+    _ACTIVE_BACKEND = _LOCAL_BACKEND
     query_vec = embed_text(cleaned)
     scored: list[GuidanceHit] = []
     for document in SEED_GUIDANCE:
-        score = cosine_similarity(query_vec, embed_text(f"{document.title} {document.text} {' '.join(document.tags)}"))
+        score = cosine_similarity_safe(
+            query_vec,
+            embed_text(f"{document.title} {document.text} {' '.join(document.tags)}"),
+        )
         scored.append(
             GuidanceHit(
                 id=document.id,
@@ -213,16 +226,24 @@ def retrieve_guidance(query: str, limit: int = 3) -> list[GuidanceHit]:
                 text=document.text,
                 source_url=document.source_url,
                 score=round(score, 4),
-                backend="local-embedding",
+                backend=_LOCAL_BACKEND,
             )
         )
     scored.sort(key=lambda item: item.score, reverse=True)
-    return [hit for hit in scored[: max(1, limit)] if hit.score > 0]
+    return [
+        hit
+        for hit in scored[: max(1, limit)]
+        if hit.score > 0 and hit.source_url.startswith("https://")
+    ]
 
 
 def guidance_backend_name() -> str:
     """Return the active retrieval backend name."""
-    return "pgvector" if _pgvector_enabled() else "local-embedding"
+    if _pgvector_enabled() and _ACTIVE_BACKEND == "pgvector":
+        return "pgvector"
+    if _pgvector_enabled():
+        return "pgvector" if try_enable_pgvector() else _LOCAL_BACKEND
+    return _LOCAL_BACKEND
 
 
 def try_enable_pgvector(database_url: Optional[str] = None) -> bool:
@@ -237,14 +258,25 @@ def try_enable_pgvector(database_url: Optional[str] = None) -> bool:
     try:
         with psycopg.connect(url.replace("postgresql+psycopg://", "postgresql://")) as conn:
             conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
-            conn.execute(
+            current_dim = conn.execute(
                 """
+                SELECT atttypmod
+                FROM pg_attribute
+                JOIN pg_class ON pg_class.oid = pg_attribute.attrelid
+                WHERE pg_class.relname = 'guidance_chunks'
+                  AND pg_attribute.attname = 'embedding'
+                """
+            ).fetchone()
+            if current_dim and int(current_dim[0]) not in {EMBEDDING_DIM, -1}:
+                conn.execute("DROP TABLE IF EXISTS guidance_chunks")
+            conn.execute(
+                f"""
                 CREATE TABLE IF NOT EXISTS guidance_chunks (
                     id TEXT PRIMARY KEY,
                     title TEXT NOT NULL,
                     body TEXT NOT NULL,
                     source_url TEXT NOT NULL,
-                    embedding vector(64)
+                    embedding vector({EMBEDDING_DIM})
                 )
                 """
             )
@@ -264,6 +296,8 @@ def try_enable_pgvector(database_url: Optional[str] = None) -> bool:
                 )
             conn.commit()
         os.environ["SAFEMIGRATE_PGVECTOR"] = "true"
+        global _ACTIVE_BACKEND
+        _ACTIVE_BACKEND = "pgvector"
         return True
     except Exception:
         return False

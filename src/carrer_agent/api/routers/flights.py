@@ -5,7 +5,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException
 
 from carrer_agent.api.schemas import FlightHoldRequest, FlightPayRequest, FlightSearchRequest
-from carrer_agent.api.security import require_verify_read
+from carrer_agent.api.security import require_booking
 from carrer_agent.tools.booking import (
     confirm_payment,
     get_booking,
@@ -19,7 +19,7 @@ from carrer_agent.tools.rag import retrieve_guidance
 def create_flights_router() -> APIRouter:
     """Create router for Colombo flight search, holds, and payment confirmation."""
     router = APIRouter()
-    verify_dep = Depends(require_verify_read())
+    verify_dep = Depends(require_booking())
 
     @router.get("/flights/destinations", dependencies=[verify_dep])
     def destinations() -> dict:

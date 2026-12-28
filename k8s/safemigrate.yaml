@@ -1,0 +1,330 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: safemigrate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  namespace: safemigrate
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: safemigrate
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: pgvector/pgvector:pg16
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: safemigrate
+            - name: POSTGRES_DB
+              value: safemigrate
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: safemigrate-db
+                  key: password
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "safemigrate"]
+            periodSeconds: 5
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: postgres-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: safemigrate
+spec:
+  selector: { app: postgres }
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: safemigrate-a2a
+  namespace: safemigrate
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: safemigrate-a2a }
+  template:
+    metadata:
+      labels: { app: safemigrate-a2a }
+    spec:
+      containers:
+        - name: agency-a2a
+          image: safemigrate:k8s
+          imagePullPolicy: IfNotPresent
+          command: ["/app/.venv/bin/uvicorn", "carrer_agent.a2a_server:agency_a2a_app", "--host", "0.0.0.0", "--port", "8001"]
+          ports:
+            - containerPort: 8001
+          envFrom:
+            - secretRef: { name: safemigrate-backend }
+          env:
+            - name: SAFEMIGRATE_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: safemigrate-db
+                  key: url
+            - name: SAFEMIGRATE_PGVECTOR
+              value: "true"
+          readinessProbe:
+            httpGet:
+              path: /.well-known/agent-card.json
+              port: 8001
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: safemigrate-a2a
+  namespace: safemigrate
+spec:
+  selector: { app: safemigrate-a2a }
+  ports:
+    - port: 8001
+      targetPort: 8001
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: safemigrate-flight-a2a
+  namespace: safemigrate
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: safemigrate-flight-a2a }
+  template:
+    metadata:
+      labels: { app: safemigrate-flight-a2a }
+    spec:
+      containers:
+        - name: flight-a2a
+          image: safemigrate:k8s
+          imagePullPolicy: IfNotPresent
+          command: ["/app/.venv/bin/uvicorn", "carrer_agent.a2a_server:flight_a2a_app", "--host", "0.0.0.0", "--port", "8003"]
+          ports:
+            - containerPort: 8003
+          envFrom:
+            - secretRef: { name: safemigrate-backend }
+          env:
+            - name: SAFEMIGRATE_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: safemigrate-db
+                  key: url
+            - name: SAFEMIGRATE_PGVECTOR
+              value: "true"
+          readinessProbe:
+            httpGet:
+              path: /.well-known/agent-card.json
+              port: 8003
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: safemigrate-flight-a2a
+  namespace: safemigrate
+spec:
+  selector: { app: safemigrate-flight-a2a }
+  ports:
+    - port: 8003
+      targetPort: 8003
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: safemigrate-coordinator-a2a
+  namespace: safemigrate
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: safemigrate-coordinator-a2a }
+  template:
+    metadata:
+      labels: { app: safemigrate-coordinator-a2a }
+    spec:
+      containers:
+        - name: coordinator-a2a
+          image: safemigrate:k8s
+          imagePullPolicy: IfNotPresent
+          command: ["/app/.venv/bin/uvicorn", "carrer_agent.a2a_server:safemigrate_a2a_app", "--host", "0.0.0.0", "--port", "8002"]
+          ports:
+            - containerPort: 8002
+          envFrom:
+            - secretRef: { name: safemigrate-backend }
+          env:
+            - name: SAFEMIGRATE_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: safemigrate-db
+                  key: url
+            - name: SAFEMIGRATE_USE_REMOTE_A2A
+              value: "true"
+            - name: SAFEMIGRATE_AGENCY_A2A_URL
+              value: http://safemigrate-a2a:8001
+            - name: SAFEMIGRATE_FLIGHT_A2A_URL
+              value: http://safemigrate-flight-a2a:8003
+            - name: SAFEMIGRATE_PGVECTOR
+              value: "true"
+          readinessProbe:
+            httpGet:
+              path: /.well-known/agent-card.json
+              port: 8002
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: safemigrate-coordinator-a2a
+  namespace: safemigrate
+spec:
+  selector: { app: safemigrate-coordinator-a2a }
+  ports:
+    - port: 8002
+      targetPort: 8002
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: safemigrate-api
+  namespace: safemigrate
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: safemigrate-api }
+  template:
+    metadata:
+      labels: { app: safemigrate-api }
+    spec:
+      containers:
+        - name: api
+          image: safemigrate:k8s
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - secretRef: { name: safemigrate-backend }
+          env:
+            - name: PORT
+              value: "8000"
+            - name: SAFEMIGRATE_ENV
+              value: production
+            - name: SAFEMIGRATE_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: safemigrate-db
+                  key: url
+            - name: SAFEMIGRATE_PGVECTOR
+              value: "true"
+            - name: SAFEMIGRATE_USE_REMOTE_A2A
+              value: "true"
+            - name: SAFEMIGRATE_AGENCY_A2A_URL
+              value: http://safemigrate-a2a:8001
+            - name: SAFEMIGRATE_FLIGHT_A2A_URL
+              value: http://safemigrate-flight-a2a:8003
+            - name: SAFEMIGRATE_A2A_URL
+              value: http://safemigrate-coordinator-a2a:8002
+            - name: SAFEMIGRATE_CORS_ORIGINS
+              value: http://localhost:3000,http://127.0.0.1:3000
+            - name: THUNDERID_BASE_URL
+              value: https://host.docker.internal:8090
+            - name: THUNDERID_ISSUER
+              value: https://localhost:8090
+            - name: THUNDERID_VERIFY_SSL
+              value: "false"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: safemigrate-api
+  namespace: safemigrate
+spec:
+  selector: { app: safemigrate-api }
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: safemigrate-ui
+  namespace: safemigrate
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: safemigrate-ui }
+  template:
+    metadata:
+      labels: { app: safemigrate-ui }
+    spec:
+      containers:
+        - name: ui
+          image: safemigrate-ui:k8s
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - secretRef: { name: safemigrate-ui }
+          env:
+            - name: SAFEMIGRATE_BACKEND_URL
+              value: http://safemigrate-api:8000
+            - name: THUNDERID_BASE_URL
+              value: https://localhost:8090
+            - name: THUNDERID_INTERNAL_URL
+              value: https://host.docker.internal:8090
+            - name: THUNDERID_VERIFY_SSL
+              value: "false"
+            - name: THUNDERID_UI_REDIRECT_URI
+              value: http://localhost:3000/identity/callback
+            - name: THUNDERID_UI_POST_LOGOUT_URI
+              value: http://localhost:3000/identity
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: safemigrate-ui
+  namespace: safemigrate
+spec:
+  selector: { app: safemigrate-ui }
+  ports:
+    - port: 3000
+      targetPort: 3000

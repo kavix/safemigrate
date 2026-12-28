@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from carrer_agent.api.app import create_app
-from carrer_agent.evals import run_evaluation
+from carrer_agent.evals import run_agent_evaluation, run_evaluation
 from carrer_agent.repositories.sql_repository import SqlSafeMigrateRepository
 
 
@@ -54,3 +54,14 @@ def test_evaluation_runner_passes_seed_cases() -> None:
     assert report.passed_cases == report.total_cases
     assert report.accuracy == 1.0
     assert report.citation_rate == 1.0
+
+
+def test_agent_evaluation_runner_passes_chat_and_a2a_cases() -> None:
+    """Verify chat and A2A evals score tool choice, citations, routing, and verdicts."""
+    report = run_agent_evaluation()
+    assert report.passed_cases == report.total_cases
+    assert report.accuracy == 1.0
+    assert report.tool_choice_rate == 1.0
+    assert report.citation_rate == 1.0
+    assert report.emergency_routing_rate == 1.0
+    assert report.verdict_rate == 1.0

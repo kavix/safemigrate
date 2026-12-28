@@ -73,21 +73,26 @@ _SCHEDULE: list[dict[str, str | int]] = [
 
 
 _lock = Lock()
-_seat_holds: dict[str, int] = {}
-_bookings: dict[str, FlightBooking] = {}
 
 
 def reset_booking_store() -> None:
-    """Clear in-memory offers and bookings. Used by tests."""
-    with _lock:
-        _seat_holds.clear()
-        _bookings.clear()
+    """Clear persisted offers and bookings. Used by tests."""
+    from carrer_agent.persistence import clear_bookings, configure_persistence
+
+    configure_persistence()
+    clear_bookings()
+
+
+def _held_seats(offer_id: str) -> int:
+    from carrer_agent.persistence import seats_held
+
+    return seats_held(offer_id)
 
 
 def _offer_from_row(row: dict[str, str | int], departure_date: date) -> FlightOffer:
     flight_number = str(row["flight_number"])
     offer_id = f"{flight_number}-{departure_date.isoformat()}"
-    held = _seat_holds.get(offer_id, 0)
+    held = _held_seats(offer_id)
     seats_left = max(0, int(row["seats_left"]) - held)
     return FlightOffer(
         offer_id=offer_id,
@@ -156,7 +161,9 @@ def hold_booking(offer_id: str, passengers: int = 1) -> FlightBooking:
             raise ValueError("Unknown flight offer.")
         if offer.seats_left < passengers:
             raise ValueError("Not enough seats left on this flight.")
-        _seat_holds[offer_id] = _seat_holds.get(offer_id, 0) + passengers
+        from carrer_agent.persistence import add_seat_hold, save_booking
+
+        add_seat_hold(offer_id, passengers)
         booking = FlightBooking(
             booking_id=f"SM-{uuid4().hex[:8].upper()}",
             offer_id=offer.offer_id,
@@ -171,14 +178,15 @@ def hold_booking(offer_id: str, passengers: int = 1) -> FlightBooking:
             amount_lkr=offer.fare_lkr * passengers,
             status="held",
         )
-        _bookings[booking.booking_id] = booking
-        return booking
+        return save_booking(booking)
 
 
 def get_booking(booking_id: str) -> Optional[FlightBooking]:
     """Return a booking by reference."""
+    from carrer_agent.persistence import load_booking
+
     with _lock:
-        booking = _bookings.get(booking_id)
+        booking = load_booking(booking_id)
         return booking.model_copy() if booking else None
 
 
@@ -186,8 +194,10 @@ def confirm_payment(booking_id: str, payment_method: PaymentMethod) -> FlightBoo
     """Confirm a demo payment without storing card numbers or bank credentials."""
     if payment_method not in ("agency_counter", "bank_transfer"):
         raise ValueError("Choose agency counter or bank transfer.")
+    from carrer_agent.persistence import load_booking, save_booking
+
     with _lock:
-        booking = _bookings.get(booking_id)
+        booking = load_booking(booking_id)
         if booking is None:
             raise ValueError("Booking not found.")
         if booking.status == "paid":
@@ -199,8 +209,7 @@ def confirm_payment(booking_id: str, payment_method: PaymentMethod) -> FlightBoo
                 "paid_at": datetime.now(timezone.utc),
             }
         )
-        _bookings[booking_id] = paid
-        return paid.model_copy()
+        return save_booking(paid).model_copy()
 
 
 def list_destinations() -> list[dict[str, str]]:

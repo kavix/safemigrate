@@ -33,8 +33,13 @@ def thunderid_enabled() -> bool:
 
 
 def thunderid_base_url() -> str:
-    """Return the ThunderID issuer / base URL."""
+    """Return the ThunderID URL used for JWKS and token requests."""
     return os.getenv("THUNDERID_BASE_URL", "https://localhost:8090").rstrip("/")
+
+
+def thunderid_issuer() -> str:
+    """Return the expected ThunderID token issuer."""
+    return os.getenv("THUNDERID_ISSUER", thunderid_base_url()).rstrip("/")
 
 
 def _ssl_verify() -> bool:
@@ -148,7 +153,7 @@ def verify_access_token(
         signing_key.key,
         algorithms=["RS256", "RS512", "PS256", "ES256"],
         audience=audience,
-        issuer=thunderid_base_url(),
+        issuer=thunderid_issuer(),
         options={"require": ["exp", "iat", "iss", "aud", "sub"]},
     )
     scopes = tuple(str(claims.get("scope", "")).split())
@@ -182,7 +187,13 @@ def identity_status() -> dict[str, Any]:
         "protects_chat": enabled,
         "protects_booking": enabled,
         "protects_guidance": enabled,
-        "worker_login_required": False,
+        "worker_login_required": enabled,
+        "worker_permissions": {
+            "chat": "agent:access",
+            "checks": "verify:read",
+            "booking": "verify:read",
+            "guidance": "verify:read",
+        },
     }
 
 
@@ -252,7 +263,12 @@ def _probe_a2a(base_url: str) -> tuple[bool, bool]:
 
 def _probe_api() -> tuple[bool, bool]:
     """Return whether the API is reachable and unauthenticated checks are rejected."""
-    audience = os.getenv("THUNDERID_API_AUDIENCE", "http://localhost:8000").rstrip("/")
+    from carrer_agent.a2a_server import public_api_origin
+
+    audience = (
+        public_api_origin()
+        or os.getenv("THUNDERID_API_AUDIENCE", "http://localhost:8000")
+    ).rstrip("/")
     health_ok = False
     tasks_require_token = False
     try:
@@ -283,7 +299,9 @@ def agent_identity_status() -> dict[str, Any]:
         if spec["default_a2a_url"]:
             env_name = spec["a2a_url_env"]
             configured = os.getenv(env_name, "").strip() if env_name else ""
-            a2a_url = (configured or str(spec["default_a2a_url"])).rstrip("/")
+            from carrer_agent.a2a_server import reported_a2a_url
+
+            a2a_url = reported_a2a_url(role, configured, str(spec["default_a2a_url"]))
             card_public, tasks_require_token = _probe_a2a(a2a_url)
         elif role == "api":
             card_public, tasks_require_token = _probe_api()

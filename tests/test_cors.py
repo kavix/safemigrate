@@ -31,6 +31,7 @@ def _client(
     origins: Any = _UNSET,
 ) -> TestClient:
     monkeypatch.setenv("SAFEMIGRATE_ENV", env)
+    monkeypatch.delenv("SAFEMIGRATE_UI_ORIGIN", raising=False)
     if origins is _UNSET:
         monkeypatch.delenv("SAFEMIGRATE_CORS_ORIGINS", raising=False)
     else:
@@ -127,6 +128,22 @@ def test_production_defaults_to_public_ui_origin(
         response = _preflight(client, origin)
         assert response.status_code == 400
         assert "access-control-allow-origin" not in response.headers
+
+
+def test_production_allows_configured_railway_ui_origin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Railway UI origin can be added without opening wildcard CORS."""
+    monkeypatch.setenv("SAFEMIGRATE_ENV", "production")
+    monkeypatch.delenv("SAFEMIGRATE_CORS_ORIGINS", raising=False)
+    monkeypatch.setenv("SAFEMIGRATE_UI_ORIGIN", "https://safemigrate-ui.up.railway.app")
+    client = TestClient(create_app(repository=_make_repo(tmp_path), mount_a2a=False))
+
+    response = _preflight(client, "https://safemigrate-ui.up.railway.app")
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "https://safemigrate-ui.up.railway.app"
+    pages = _preflight(client, "https://kavix.github.io")
+    assert pages.status_code == 200
 
 
 def test_production_uses_explicit_allowlist(

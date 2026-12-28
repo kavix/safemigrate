@@ -87,6 +87,12 @@ ROLES = [
         "grants": {"http://localhost:8000": ["verify:read", "verify:write", "agent:access"]},
         "agents": ["safemigrate_api"],
     },
+    {
+        "name": "SafeMigrate Worker",
+        "description": "Signed-in worker access to chat, checks, booking, and official facts",
+        "grants": {"http://localhost:8000": ["verify:read", "agent:access"]},
+        "agents": [],
+    },
 ]
 
 AGENTS = [
@@ -372,7 +378,9 @@ def _ensure_role(
     else:
         role_id = str(existing["id"])
 
-    assignments = [{"id": agent_ids[name], "type": "agent"} for name in spec["agents"]]
+    assignments = [{"id": agent_ids[name], "type": "agent"} for name in spec["agents"] if name in agent_ids]
+    if not assignments:
+        return
     response = admin.request(
         "POST",
         f"/roles/{role_id}/assignments/add",

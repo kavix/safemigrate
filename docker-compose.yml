@@ -22,6 +22,7 @@ services:
       - .env
     environment:
       SAFEMIGRATE_DATABASE_URL: postgresql+psycopg://safemigrate:safemigrate_dev_password@postgres:5432/safemigrate
+      SAFEMIGRATE_PGVECTOR: "true"
     ports:
       - "8001:8001"
     depends_on:
@@ -35,6 +36,7 @@ services:
       - .env
     environment:
       SAFEMIGRATE_DATABASE_URL: postgresql+psycopg://safemigrate:safemigrate_dev_password@postgres:5432/safemigrate
+      SAFEMIGRATE_PGVECTOR: "true"
     ports:
       - "8003:8003"
     depends_on:
@@ -51,6 +53,7 @@ services:
       SAFEMIGRATE_USE_REMOTE_A2A: "true"
       SAFEMIGRATE_AGENCY_A2A_URL: http://safemigrate-a2a:8001
       SAFEMIGRATE_FLIGHT_A2A_URL: http://safemigrate-flight-a2a:8003
+      SAFEMIGRATE_PGVECTOR: "true"
     ports:
       - "8002:8002"
     depends_on:
@@ -70,6 +73,7 @@ services:
       SAFEMIGRATE_USE_REMOTE_A2A: "true"
       SAFEMIGRATE_AGENCY_A2A_URL: http://safemigrate-a2a:8001
       SAFEMIGRATE_FLIGHT_A2A_URL: http://safemigrate-flight-a2a:8003
+      SAFEMIGRATE_PGVECTOR: "true"
     ports:
       - "8000:8000"
     depends_on:
